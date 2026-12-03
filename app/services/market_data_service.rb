@@ -4,13 +4,37 @@ class MarketDataService
   include Location
   include Quality
 
+  # Prices are aggregated into 5-minute bins, so a short TTL serves repeated identical requests
+  # (spreadsheets, bots, multiple users polling the same items) from cache without noticeably
+  # staling the data.
+  CACHE_TTL = 60.seconds
+  CACHE_VERSION = 'v1'.freeze
+
   def get_stats(params)
-    # Notes: when using _ for the keys, T4_LEATHER_MARTLOCK comes after T4_LEATHER_LEVEL1@1_MARTLOCK because "T4_LEATHER_M" and "T4_LEATHER_L" sorting.
-    # We don't want that. Key name separator is now !!.
-    #
     # Split the provided parameters into separate variables
     ids, locations, qualities = params[:id].upcase.split(',').uniq, get_locations(params), get_qualities(params)
 
+    # Without a server id the cache key could mix regions, so only cache when the caller scopes it.
+    server_id = params[:server_id].to_s
+    return build_stats(ids, locations, qualities) if server_id.empty?
+
+    Rails.cache.fetch(cache_key(server_id, ids, locations, qualities), expires_in: CACHE_TTL) do
+      build_stats(ids, locations, qualities)
+    end
+  end
+
+  # Results don't depend on the order ids/locations/qualities were given in (output is sorted), so
+  # normalize them to let equivalent requests share an entry. Digest keeps keys short for long URLs.
+  def cache_key(server_id, ids, locations, qualities)
+    digest = Digest::SHA256.hexdigest([ids.sort, locations.sort, qualities.sort].to_json)
+    "market_data/prices/#{CACHE_VERSION}/#{server_id}/#{digest}"
+  end
+
+  private
+
+  def build_stats(ids, locations, qualities)
+    # Notes: when using _ for the keys, T4_LEATHER_MARTLOCK comes after T4_LEATHER_LEVEL1@1_MARTLOCK because "T4_LEATHER_M" and "T4_LEATHER_L" sorting.
+    # We don't want that. Key name separator is now !!.
     since_bin = 1.day.ago.to_i / 300 * 300
 
     # Inner subquery: find the latest 5-minute bin per (item, location, quality, auction_type)

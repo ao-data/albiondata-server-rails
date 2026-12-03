@@ -116,7 +116,7 @@ class StatsAPI < Grape::API
     get 'prices/:id' do
       with_database do
         Rails.logger.info("multidb_info: server_id: #{server_id}, database: #{Multidb.balancer.current_connection.raw_connection.connection_options[:database]}")
-        sorted_results = MarketDataService.new.get_stats(params.merge(query_string: request.query_string))
+        sorted_results = MarketDataService.new.get_stats(params.merge(query_string: request.query_string, server_id: server_id))
 
         env['api.format'] == :xml ? XmlPayload.new(:prices, sorted_results) : sorted_results
       end
@@ -154,7 +154,7 @@ class StatsAPI < Grape::API
     end
     get 'view/:id' do
       with_database do
-        sorted_results = MarketDataService.new.get_stats(params.merge(query_string: request.query_string))
+        sorted_results = MarketDataService.new.get_stats(params.merge(query_string: request.query_string, server_id: server_id))
         env['api.format'] = :html
         content_type 'text/html; charset=utf-8'
         body Stats::PricesHtmlTableSerializer.call(sorted_results)

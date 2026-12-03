@@ -16,6 +16,13 @@ RSpec.describe 'GET /api/v2/stats/prices/:id', type: :request do
       expect(response).to have_http_status(:success)
       expect(JSON.parse(response.body)).to eq(sorted_results.map(&:deep_stringify_keys))
     end
+
+    it 'scopes the service call to the server it was requested on, so cached results do not cross regions' do
+      host! 'europe.albion-online-data.com'
+      get '/api/v2/stats/prices/T4_BAG'
+
+      expect(market_data_service).to have_received(:get_stats).with(hash_including(server_id: 'europe'))
+    end
   end
 
   context 'when format is xml' do

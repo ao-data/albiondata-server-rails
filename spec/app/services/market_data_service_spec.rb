@@ -228,4 +228,49 @@ RSpec.describe MarketDataService, :type => :service do
     end
   end
 
+  describe 'caching' do
+    let(:cache) { ActiveSupport::Cache::MemoryStore.new }
+
+    before { allow(Rails).to receive(:cache).and_return(cache) }
+
+    it 'serves a repeated request from cache without querying again' do
+      create(:market_order_new_offer_low)
+      first = subject.get_stats({id: 'T4_BAG', locations: '3005', qualities: '1', server_id: 'west'})
+
+      expect(MarketOrder.connection).not_to receive(:select_rows)
+      second = subject.get_stats({id: 'T4_BAG', locations: '3005', qualities: '1', server_id: 'west'})
+      expect(second).to eq(first)
+    end
+
+    it 'shares the entry between equivalent requests given in a different order or case' do
+      create(:market_order_new_offer_low)
+      subject.get_stats({id: 't4_bag,T5_BAG', locations: '3005,7', qualities: '2,1', server_id: 'west'})
+
+      expect(MarketOrder.connection).not_to receive(:select_rows)
+      subject.get_stats({id: 'T5_BAG,T4_BAG', locations: 'thetford,caerleon', qualities: '1,2', server_id: 'west'})
+    end
+
+    it 'keeps regions apart' do
+      subject.get_stats({id: 'T4_BAG', locations: '3005', qualities: '1', server_id: 'west'})
+
+      expect(MarketOrder.connection).to receive(:select_rows).and_call_original
+      subject.get_stats({id: 'T4_BAG', locations: '3005', qualities: '1', server_id: 'east'})
+    end
+
+    it 'queries again once the entry expires' do
+      subject.get_stats({id: 'T4_BAG', locations: '3005', qualities: '1', server_id: 'west'})
+      Timecop.travel(Time.current + MarketDataService::CACHE_TTL + 1.second)
+
+      expect(MarketOrder.connection).to receive(:select_rows).and_call_original
+      subject.get_stats({id: 'T4_BAG', locations: '3005', qualities: '1', server_id: 'west'})
+    end
+
+    it 'does not cache when no server id is given' do
+      subject.get_stats({id: 'T4_BAG', locations: '3005', qualities: '1'})
+
+      expect(MarketOrder.connection).to receive(:select_rows).and_call_original
+      subject.get_stats({id: 'T4_BAG', locations: '3005', qualities: '1'})
+    end
+  end
+
 end
