@@ -33,8 +33,8 @@ Rails.application.routes.draw do
 
   namespace :admin do
     root "dashboard#index"
-    get "login", to: "sessions#new", as: :login
-    post "login", to: "sessions#create"
+    get "login", to: "sessions#new", as: :login, format: false
+    post "login", to: "sessions#create", format: false
     delete "logout", to: "sessions#destroy", as: :logout
 
     resources :third_party_tool_categories, only: [:new, :create, :edit, :update, :destroy] do

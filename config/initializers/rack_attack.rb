@@ -38,9 +38,13 @@ Rack::Attack.throttle('apiv2/5m', limit: ENV['THROTTLE_API_5MIN'].to_i, period: 
   end
 end
 
-# Slow down guessing of ADMIN_TOKEN.
+# Slow down guessing of ADMIN_TOKEN. The path is normalised (case, repeated or
+# trailing slashes, a format suffix) so variants that still route to the login
+# action are counted too.
+ADMIN_LOGIN_PATH = %r{\A/admin/login(\.[^/]*)?\z}
 Rack::Attack.throttle('admin-login/1m', limit: (ENV['THROTTLE_ADMIN_LOGIN_1MIN'].presence || 10).to_i, period: 1.minute) do |req|
-  if req.post? && req.path == '/admin/login'
+  path = req.path.to_s.downcase.squeeze('/').chomp('/')
+  if req.post? && path.match?(ADMIN_LOGIN_PATH)
     req.ip
   end
 end
