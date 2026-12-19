@@ -88,6 +88,15 @@ for MySQL and either run migrations (guarded by a Redis `SET NX` lock so only on
 multi-container deploy migrates) or, for `rspec`, create/reset the test databases via
 `scripts/setup_databases.sh`.
 
+### Admin and 3rd party tools
+
+`/3rd-party-tools` is rendered from `ThirdPartyToolCategory`/`ThirdPartyToolEntry` (manually
+ordered via the `Positionable` concern). This is site content, not regional data, so it always
+reads and writes the **west** database (`ThirdPartyToolsDatabase` concern / `Multidb.use(:west)`),
+whatever the request's subdomain. It's managed at `/admin`, which signs in with `ENV['ADMIN_TOKEN']`
+(`AdminTokenService`); login is refused while that is unset or left at the `.env.sample` default.
+POST `/admin/login` is throttled by Rack::Attack (`THROTTLE_ADMIN_LOGIN_1MIN`).
+
 ### Public API
 
 `app/controllers/api/v2/stats/` — `prices`, `history`, `gold`, `festivities`, `identifier`. All

@@ -38,6 +38,13 @@ Rack::Attack.throttle('apiv2/5m', limit: ENV['THROTTLE_API_5MIN'].to_i, period: 
   end
 end
 
+# Slow down guessing of ADMIN_TOKEN.
+Rack::Attack.throttle('admin-login/1m', limit: (ENV['THROTTLE_ADMIN_LOGIN_1MIN'].presence || 10).to_i, period: 1.minute) do |req|
+  if req.post? && req.path == '/admin/login'
+    req.ip
+  end
+end
+
 unless Rails.env.test?
   Rack::Attack.throttle('apiv2-non-gzip/5m', limit: 1, period: 5.minutes) do |req|
     if req.path.start_with?('/api/v2/')

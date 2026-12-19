@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <title>Admin — The Albion Online Data Project</title>
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <meta name="robots" content="noindex, nofollow">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,600;0,9..40,700;1,9..40,400&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <%= csrf_meta_tags %>
+    <%= csp_meta_tag %>
+
+    <%= stylesheet_link_tag "application", "data-turbo-track": "reload" %>
+    <%= javascript_importmap_tags %>
+  </head>
+
+  <body>
+    <div class="page admin-page">
+      <header class="site-header">
+        <div class="site-header__inner admin-header">
+          <h1 class="site-title"><%= link_to "AODP Admin", admin_root_path %></h1>
+          <nav class="admin-header__links">
+            <%= link_to "View 3rd party tools page", third_party_tools_path, target: "_blank", rel: "noopener" %>
+            <% if admin_signed_in? %>
+              <%= button_to "Sign out", admin_logout_path, method: :delete, class: "admin-btn admin-btn--secondary", form_class: "admin-inline-form" %>
+            <% end %>
+          </nav>
+        </div>
+      </header>
+
+      <main class="main-content">
+        <% if notice.present? %>
+          <p class="admin-flash admin-flash--notice" role="status"><%= notice %></p>
+        <% end %>
+        <% if alert.present? %>
+          <p class="admin-flash admin-flash--alert" role="alert"><%= alert %></p>
+        <% end %>
+
+        <%= yield %>
+      </main>
+    </div>
+  </body>
+</html>

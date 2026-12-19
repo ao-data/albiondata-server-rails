@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[7.1].define(version: 2026_09_29_050149) do
+ActiveRecord::Schema[7.1].define(version: 2026_12_19_000002) do
   create_table "gold_prices", id: { type: :bigint, unsigned: true }, charset: "latin1", force: :cascade do |t|
     t.timestamp "timestamp"
     t.integer "price", unsigned: true
@@ -83,6 +83,27 @@ ActiveRecord::Schema[7.1].define(version: 2026_09_29_050149) do
     t.index ["timestamp"], name: "timestamp"
   end
 
+  create_table "third_party_tool_categories", charset: "utf8mb4", collation: "utf8mb4_unicode_ci", force: :cascade do |t|
+    t.string "name", null: false
+    t.integer "position", default: 0, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["name"], name: "index_third_party_tool_categories_on_name", unique: true
+    t.index ["position"], name: "index_third_party_tool_categories_on_position"
+  end
+
+  create_table "third_party_tool_entries", charset: "utf8mb4", collation: "utf8mb4_unicode_ci", force: :cascade do |t|
+    t.bigint "third_party_tool_category_id", null: false
+    t.string "name", null: false
+    t.string "url", limit: 2048, null: false
+    t.text "description"
+    t.integer "position", default: 0, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["third_party_tool_category_id", "position"], name: "index_third_party_tool_entries_on_category_and_position"
+    t.index ["third_party_tool_category_id"], name: "index_third_party_tool_entries_on_third_party_tool_category_id"
+  end
+
   create_table "users", charset: "utf8", force: :cascade do |t|
     t.string "username"
     t.string "email"
@@ -93,4 +114,5 @@ ActiveRecord::Schema[7.1].define(version: 2026_09_29_050149) do
     t.datetime "updated_at", null: false
   end
 
+  add_foreign_key "third_party_tool_entries", "third_party_tool_categories"
 end

@@ -15,6 +15,9 @@ class PagesController < ApplicationController
   end
 
   def third_party_tools
+    Multidb.use(ThirdPartyToolsDatabase::DATABASE) do
+      @categories = ThirdPartyToolCategory.ordered.includes(:entries).to_a.select { |c| c.entries.any? }
+    end
   end
 
   def developer

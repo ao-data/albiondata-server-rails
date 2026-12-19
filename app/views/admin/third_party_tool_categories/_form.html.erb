@@ -1,0 +1,11 @@
+<%= form_with model: [:admin, category], class: "admin-form" do |f| %>
+  <%= render "admin/errors", record: category %>
+  <div class="admin-form__field">
+    <%= f.label :name %>
+    <%= f.text_field :name, required: true, maxlength: 255, class: "admin-form__input" %>
+  </div>
+  <div class="admin-form__actions">
+    <%= f.submit class: "admin-btn admin-btn--primary" %>
+    <%= link_to "Cancel", admin_root_path(anchor: "categories"), class: "admin-btn admin-btn--secondary" %>
+  </div>
+<% end %>

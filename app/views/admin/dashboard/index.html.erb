@@ -1,0 +1,71 @@
+<h2 class="page-title">Admin</h2>
+
+<section class="content-section" id="categories">
+  <div class="admin-section-header">
+    <h2>3rd Party Tool Categories</h2>
+    <%= link_to "New category", new_admin_third_party_tool_category_path, class: "admin-btn admin-btn--primary" %>
+  </div>
+
+  <% if @categories.empty? %>
+    <p class="admin-empty">No categories yet.</p>
+  <% else %>
+    <table class="admin-table">
+      <thead>
+        <tr><th>Order</th><th>Name</th><th>Entries</th><th>Actions</th></tr>
+      </thead>
+      <tbody>
+        <% @categories.each_with_index do |category, i| %>
+          <tr id="<%= dom_id(category) %>">
+            <td class="admin-table__order"><%= render "admin/move_buttons", record: category, path_helper: :move_admin_third_party_tool_category_path, first: i.zero?, last: i == @categories.size - 1 %></td>
+            <td><%= category.name %></td>
+            <td><%= category.entries.size %></td>
+            <td class="admin-table__actions">
+              <%= link_to "Edit", edit_admin_third_party_tool_category_path(category), class: "admin-btn admin-btn--secondary" %>
+              <%= button_to "Delete", admin_third_party_tool_category_path(category), method: :delete, class: "admin-btn admin-btn--danger", form_class: "admin-inline-form", data: { turbo_confirm: "Delete category \"#{category.name}\"?" } %>
+            </td>
+          </tr>
+        <% end %>
+      </tbody>
+    </table>
+  <% end %>
+</section>
+
+<section class="content-section" id="entries">
+  <div class="admin-section-header">
+    <h2>3rd Party Entries</h2>
+    <% if @categories.any? %>
+      <%= link_to "New entry", new_admin_third_party_tool_entry_path, class: "admin-btn admin-btn--primary" %>
+    <% end %>
+  </div>
+
+  <% if @categories.empty? %>
+    <p class="admin-empty">Create a category before adding entries.</p>
+  <% end %>
+
+  <% @categories.each do |category| %>
+    <h3 id="<%= dom_id(category, :entries) %>"><%= category.name %></h3>
+    <% entries = category.entries.to_a %>
+    <% if entries.empty? %>
+      <p class="admin-empty">No entries in this category. <%= link_to "Add one", new_admin_third_party_tool_entry_path(category_id: category.id) %>.</p>
+    <% else %>
+      <table class="admin-table">
+        <thead>
+          <tr><th>Order</th><th>Name</th><th>URL</th><th>Actions</th></tr>
+        </thead>
+        <tbody>
+          <% entries.each_with_index do |entry, i| %>
+            <tr id="<%= dom_id(entry) %>">
+              <td class="admin-table__order"><%= render "admin/move_buttons", record: entry, path_helper: :move_admin_third_party_tool_entry_path, first: i.zero?, last: i == entries.size - 1 %></td>
+              <td><%= entry.name %></td>
+              <td class="admin-table__url"><%= link_to entry.url, entry.url, target: "_blank", rel: "noopener" %></td>
+              <td class="admin-table__actions">
+                <%= link_to "Edit", edit_admin_third_party_tool_entry_path(entry), class: "admin-btn admin-btn--secondary" %>
+                <%= button_to "Delete", admin_third_party_tool_entry_path(entry), method: :delete, class: "admin-btn admin-btn--danger", form_class: "admin-inline-form", data: { turbo_confirm: "Delete entry \"#{entry.name}\"?" } %>
+              </td>
+            </tr>
+          <% end %>
+        </tbody>
+      </table>
+    <% end %>
+  <% end %>
+</section>

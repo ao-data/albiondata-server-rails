@@ -44,7 +44,8 @@ body {
 .page.donate-page,
 .page.identifier-page,
 .page.items-page,
-.page.third-party-tools-page {
+.page.third-party-tools-page,
+.page.admin-page {
   min-height: 100vh;
   background: var(--page-bg);
   color: var(--page-text);

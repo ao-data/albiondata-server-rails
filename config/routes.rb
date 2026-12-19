@@ -31,6 +31,20 @@ Rails.application.routes.draw do
   match "/pow", controller: "pow", action: "index", via: :get, :defaults => { :format => 'json' }
   match "/pow/:topic", controller: "pow", action: "reply", via: :post, constraints: { topic: /.*/ }, :defaults => { :format => 'json' }
 
+  namespace :admin do
+    root "dashboard#index"
+    get "login", to: "sessions#new", as: :login
+    post "login", to: "sessions#create"
+    delete "logout", to: "sessions#destroy", as: :logout
+
+    resources :third_party_tool_categories, only: [:new, :create, :edit, :update, :destroy] do
+      patch :move, on: :member
+    end
+    resources :third_party_tool_entries, only: [:new, :create, :edit, :update, :destroy] do
+      patch :move, on: :member
+    end
+  end
+
   namespace :webhooks, defaults: { format: 'json' } do
     post 'kofi', to: 'kofi#create'
   end
