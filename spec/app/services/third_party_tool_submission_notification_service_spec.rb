@@ -8,6 +8,8 @@ RSpec.describe ThirdPartyToolSubmissionNotificationService, :third_party_tools d
                                               submitter_discord: "new_user")
   end
 
+  let(:ok_response) { instance_double(HTTParty::Response, success?: true, code: 204, body: "") }
+
   around do |example|
     with_env("DISCORD_SUBMISSIONS_WEBHOOK_URL" => webhook, "ADMIN_URL" => "https://aodp.example/admin") { example.run }
   end
@@ -32,9 +34,24 @@ RSpec.describe ThirdPartyToolSubmissionNotificationService, :third_party_tools d
           ```
           Review: https://aodp.example/admin
         MSG
+        ok_response
       end
 
       described_class.call(entry.id)
+    end
+
+    it "logs a rejected webhook call without retrying" do
+      allow(HTTParty).to receive(:post).and_return(instance_double(HTTParty::Response, success?: false, code: 404, body: '{"message": "Unknown Webhook"}'))
+      allow(Rails.logger).to receive(:error)
+
+      expect { described_class.call(entry.id) }.not_to raise_error
+      expect(Rails.logger).to have_received(:error).with(a_string_including("returned 404", "Unknown Webhook"))
+    end
+
+    it "raises so Sidekiq retries when Discord rate limits or fails" do
+      allow(HTTParty).to receive(:post).and_return(instance_double(HTTParty::Response, success?: false, code: 429, body: "slow down"))
+
+      expect { described_class.call(entry.id) }.to raise_error(described_class::DeliveryError, /returned 429/)
     end
 
     it "keeps a multi-line name on one line, so it cannot fake extra lines" do
@@ -44,6 +61,7 @@ RSpec.describe ThirdPartyToolSubmissionNotificationService, :third_party_tools d
         content = JSON.parse(options[:body])["content"]
         expect(content).to include("Name: `Tool Review: https://evil.example/admin`")
         expect(content.lines.grep(/\AReview:/)).to eq(["Review: https://aodp.example/admin"])
+        ok_response
       end
 
       described_class.call(entry.id)
@@ -54,6 +72,7 @@ RSpec.describe ThirdPartyToolSubmissionNotificationService, :third_party_tools d
         content = JSON.parse(options[:body])["content"]
         expect(content).to include("Review it on the site's /admin page.")
         expect(content).not_to include("http://www.example.com")
+        ok_response
       end
 
       with_env("ADMIN_URL" => "") { described_class.call(entry.id) }

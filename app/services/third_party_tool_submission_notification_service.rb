@@ -6,6 +6,9 @@
 class ThirdPartyToolSubmissionNotificationService
   DESCRIPTION_LIMIT = 300
 
+  # Raised for responses worth retrying (rate limited, Discord-side errors), so Sidekiq retries the job.
+  class DeliveryError < StandardError; end
+
   def self.call(entry_id)
     new(entry_id).call
   end
@@ -23,7 +26,16 @@ class ThirdPartyToolSubmissionNotificationService
     end
     return if entry.nil? || !entry.pending?
 
-    HTTParty.post(url, body: payload(entry).to_json, headers: { "Content-Type" => "application/json" })
+    response = HTTParty.post(url, body: payload(entry).to_json, headers: { "Content-Type" => "application/json" })
+    return response if response.success?
+
+    error = "[ThirdPartyToolSubmissionNotification] Discord webhook returned #{response.code} " \
+            "for entry #{entry.id}: #{response.body.to_s.truncate(300)}"
+    Rails.logger.error(error)
+    Sidekiq.logger.error(error)
+    raise DeliveryError, error if response.code == 429 || response.code >= 500
+
+    response
   end
 
   def payload(entry)
