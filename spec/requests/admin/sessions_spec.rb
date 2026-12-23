@@ -98,7 +98,8 @@ RSpec.describe "Admin sign in", type: :request do
       expect(response).to have_http_status(:too_many_requests)
     end
 
-    ["/admin/login/", "/admin//login", "/ADMIN/Login", "/admin/login.json"].each do |variant|
+    admin = Rails.application.config.x.admin_path
+    ["/#{admin}/login/", "/#{admin}//login", "/#{admin.upcase}/Login", "/#{admin}/login.json"].each do |variant|
       it "counts #{variant} against the same limit" do
         limit = (ENV["THROTTLE_ADMIN_LOGIN_1MIN"].presence || 10).to_i
         limit.times { post admin_login_path, params: { token: "wrong" }, headers: { "REMOTE_ADDR" => "203.0.113.10" } }

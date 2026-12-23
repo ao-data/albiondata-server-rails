@@ -32,7 +32,7 @@ Rails.application.routes.draw do
   match "/pow", controller: "pow", action: "index", via: :get, :defaults => { :format => 'json' }
   match "/pow/:topic", controller: "pow", action: "reply", via: :post, constraints: { topic: /.*/ }, :defaults => { :format => 'json' }
 
-  namespace :admin do
+  namespace :admin, path: Rails.application.config.x.admin_path do
     root "dashboard#index"
     get "login", to: "sessions#new", as: :login, format: false
     post "login", to: "sessions#create", format: false

@@ -11,7 +11,7 @@ RSpec.describe ThirdPartyToolSubmissionNotificationService, :third_party_tools d
   let(:ok_response) { instance_double(HTTParty::Response, success?: true, code: 204, body: "") }
 
   around do |example|
-    with_env("DISCORD_SUBMISSIONS_WEBHOOK_URL" => webhook, "ADMIN_URL" => "https://aodp.example/admin") { example.run }
+    with_env("DISCORD_SUBMISSIONS_WEBHOOK_URL" => webhook) { example.run }
   end
 
   context "when DISCORD_SUBMISSIONS_WEBHOOK_URL is set" do
@@ -37,21 +37,21 @@ RSpec.describe ThirdPartyToolSubmissionNotificationService, :third_party_tools d
         ok_response
       end
 
-      described_class.call(entry.id)
+      described_class.call(entry.id, "https://aodp.example/admin")
     end
 
     it "logs a rejected webhook call without retrying" do
       allow(HTTParty).to receive(:post).and_return(instance_double(HTTParty::Response, success?: false, code: 404, body: '{"message": "Unknown Webhook"}'))
       allow(Rails.logger).to receive(:error)
 
-      expect { described_class.call(entry.id) }.not_to raise_error
+      expect { described_class.call(entry.id, "https://aodp.example/admin") }.not_to raise_error
       expect(Rails.logger).to have_received(:error).with(a_string_including("returned 404", "Unknown Webhook"))
     end
 
     it "raises so Sidekiq retries when Discord rate limits or fails" do
       allow(HTTParty).to receive(:post).and_return(instance_double(HTTParty::Response, success?: false, code: 429, body: "slow down"))
 
-      expect { described_class.call(entry.id) }.to raise_error(described_class::DeliveryError, /returned 429/)
+      expect { described_class.call(entry.id, "https://aodp.example/admin") }.to raise_error(described_class::DeliveryError, /returned 429/)
     end
 
     it "keeps a multi-line name on one line, so it cannot fake extra lines" do
@@ -64,25 +64,25 @@ RSpec.describe ThirdPartyToolSubmissionNotificationService, :third_party_tools d
         ok_response
       end
 
-      described_class.call(entry.id)
+      described_class.call(entry.id, "https://aodp.example/admin")
     end
 
-    it "leaves out the link when ADMIN_URL is not set" do
+    it "leaves out the link when no admin URL is given" do
       expect(HTTParty).to receive(:post) do |_url, options|
         content = JSON.parse(options[:body])["content"]
-        expect(content).to include("Review it on the site's /admin page.")
+        expect(content).to include("Review it on the site's admin page.")
         expect(content).not_to include("http://www.example.com")
         ok_response
       end
 
-      with_env("ADMIN_URL" => "") { described_class.call(entry.id) }
+      described_class.call(entry.id, nil)
     end
 
     it "does nothing once the entry has been reviewed or deleted" do
       expect(HTTParty).not_to receive(:post)
       entry.update!(status: "rejected")
-      described_class.call(entry.id)
-      described_class.call(0)
+      described_class.call(entry.id, "https://aodp.example/admin")
+      described_class.call(0, "https://aodp.example/admin")
     end
   end
 
@@ -91,7 +91,7 @@ RSpec.describe ThirdPartyToolSubmissionNotificationService, :third_party_tools d
 
     it "does nothing" do
       expect(HTTParty).not_to receive(:post)
-      described_class.call(entry.id)
+      described_class.call(entry.id, "https://aodp.example/admin")
     end
   end
 end

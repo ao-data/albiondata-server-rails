@@ -89,11 +89,16 @@ Rails.application.configure do
   # Do not dump schema after migrations.
   config.active_record.dump_schema_after_migration = false
 
-  # Enable DNS rebinding protection and other `Host` header attacks.
-  # config.hosts = [
-  #   "example.com",     # Allow requests from example.com
-  #   /.*\.example\.com/ # Allow requests from subdomains like `www.example.com`
-  # ]
-  # Skip DNS rebinding protection for the default health check endpoint.
-  # config.host_authorization = { exclude: ->(request) { request.path == "/up" } }
+  # Only answer requests for APP_DOMAIN and its subdomains (www, west, east,
+  # europe, pow.*, ...), checking both Host and X-Forwarded-Host. The /up health
+  # check is exempt so load balancers can call it by IP. While APP_DOMAIN is
+  # unset, any host is accepted and admin links are left out of Discord messages
+  # (see ThirdPartyToolSubmissionsController#trusted_admin_url).
+  if ENV["APP_DOMAIN"].present?
+    # Any depth of subdomain: a leading-dot entry (".example.com") would only allow
+    # one level, and clients use pow.<region>.<domain>.
+    app_domain = Regexp.escape(ENV["APP_DOMAIN"].strip.downcase.delete_prefix("."))
+    config.hosts << /(?:[a-z0-9-]+\.)*#{app_domain}/
+    config.host_authorization = { exclude: ->(request) { request.path == "/up" } }
+  end
 end

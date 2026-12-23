@@ -38,10 +38,10 @@ Rack::Attack.throttle('apiv2/5m', limit: ENV['THROTTLE_API_5MIN'].to_i, period: 
   end
 end
 
-# Slow down guessing of ADMIN_TOKEN. The path is normalised (case, repeated or
-# trailing slashes, a format suffix) so variants that still route to the login
-# action are counted too.
-ADMIN_LOGIN_PATH = %r{\A/admin/login(\.[^/]*)?\z}
+# Slow down guessing of ADMIN_TOKEN. The login lives under ADMIN_PATH (see
+# admin_path.rb). The path is normalised (case, repeated or trailing slashes, a
+# format suffix) so variants that still route to the login action are counted too.
+ADMIN_LOGIN_PATH = %r{\A/#{Regexp.escape(Rails.application.config.x.admin_path)}/login(\.[^/]*)?\z}
 Rack::Attack.throttle('admin-login/1m', limit: (ENV['THROTTLE_ADMIN_LOGIN_1MIN'].presence || 10).to_i, period: 1.minute) do |req|
   path = req.path.to_s.downcase.squeeze('/').chomp('/')
   if req.post? && path.match?(ADMIN_LOGIN_PATH)

@@ -1,4 +1,4 @@
-/* Admin pages (/admin). Builds on the variables and layout in pages.css. */
+/* Admin pages (under ADMIN_PATH, default /admin). Builds on the variables and layout in pages.css. */
 
 .admin-header {
   display: flex;

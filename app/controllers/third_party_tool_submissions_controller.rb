@@ -23,7 +23,7 @@ class ThirdPartyToolSubmissionsController < ApplicationController
     ))
 
     if @submission.save(context: :submission)
-      ThirdPartyToolSubmissionNotificationWorker.perform_async(@submission.id)
+      ThirdPartyToolSubmissionNotificationWorker.perform_async(@submission.id, trusted_admin_url)
       redirect_to third_party_tools_path(anchor: "submit"), flash: { submission_notice: THANK_YOU }
     else
       render_page(:unprocessable_content)
@@ -31,6 +31,13 @@ class ThirdPartyToolSubmissionsController < ApplicationController
   end
 
   private
+
+  # The admin link for the Discord message, built from this request's host.
+  # Only trusted while Rails is checking Host headers (config.hosts, set from
+  # APP_DOMAIN in production); otherwise a forged Host could plant its own link.
+  def trusted_admin_url
+    admin_root_url if Rails.application.config.hosts.present?
+  end
 
   def submission_params
     params.fetch(:third_party_tool_entry, {}).permit(:third_party_tool_category_id, :name, :url, :description, :submitter_discord)

@@ -93,9 +93,10 @@ multi-container deploy migrates) or, for `rspec`, create/reset the test database
 `/3rd-party-tools` is rendered from `ThirdPartyToolCategory`/`ThirdPartyToolEntry` (manually
 ordered via the `Positionable` concern). This is site content, not regional data, so it always
 reads and writes the **west** database (`ThirdPartyToolsDatabase` concern / `Multidb.use(:west)`),
-whatever the request's subdomain. It's managed at `/admin`, which signs in with `ENV['ADMIN_TOKEN']`
+whatever the request's subdomain. It's managed under `ENV['ADMIN_PATH']` (default `/admin`, read at boot into
+`config.x.admin_path` by `config/initializers/admin_path.rb`), which signs in with `ENV['ADMIN_TOKEN']`
 (`AdminTokenService`); login is refused while that is unset or left at the `.env.sample` default.
-POST `/admin/login` is throttled by Rack::Attack (`THROTTLE_ADMIN_LOGIN_1MIN`).
+POST `<admin path>/login` is throttled by Rack::Attack (`THROTTLE_ADMIN_LOGIN_1MIN`).
 
 Entries have a `status`: `published` (shown), `hidden` (turned off), `pending` (submitted through
 the public form on the page, unreviewed) and `rejected` (kept so the same URL is refused if
@@ -103,8 +104,9 @@ resubmitted). Only published/hidden entries take part in ordering. Public submis
 (`ThirdPartyToolSubmissionsController`, POST `/3rd-party-tools`) are guarded by invisible checks
 only: a honeypot field and a signed minimum-time token (`ThirdPartyToolSubmissionFormService`), a
 Rack::Attack limit (`THROTTLE_TOOL_SUBMISSIONS_1HOUR`), and a duplicate-URL check. New submissions
-post to Discord via `DISCORD_SUBMISSIONS_WEBHOOK_URL` (skipped when blank), linking to
-`ADMIN_URL` (configured, never taken from the request).
+post to Discord via `DISCORD_SUBMISSIONS_WEBHOOK_URL` (skipped when blank), linking to the
+admin page built from the request host, but only while Rails checks Host headers (production sets
+`config.hosts` from `APP_DOMAIN`, which allows that domain and its subdomains).
 
 ### Public API
 

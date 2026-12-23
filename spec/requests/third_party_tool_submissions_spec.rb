@@ -36,6 +36,25 @@ RSpec.describe "POST /3rd-party-tools (public submission form)", :third_party_to
     expect(form.text).to include("it will be done through Discord, in one of the channels")
   end
 
+  describe "admin link in the Discord notification" do
+    it "is built from the request host while Rails checks Host headers" do
+      allow(Rails.application.config).to receive(:hosts).and_return([".example.com"])
+
+      post third_party_tool_submissions_path, params: submission_form_params(entry_attrs)
+
+      expect(ThirdPartyToolSubmissionNotificationWorker).to have_received(:perform_async)
+        .with(ThirdPartyToolEntry.last.id, "http://www.example.com/#{Rails.application.config.x.admin_path}")
+    end
+
+    it "is left out while any Host header is accepted" do
+      allow(Rails.application.config).to receive(:hosts).and_return([])
+
+      post third_party_tool_submissions_path, params: submission_form_params(entry_attrs)
+
+      expect(ThirdPartyToolSubmissionNotificationWorker).to have_received(:perform_async).with(ThirdPartyToolEntry.last.id, nil)
+    end
+  end
+
   it "saves the submission as pending, not shown on the page, and notifies Discord" do
     expect { post third_party_tool_submissions_path, params: submission_form_params(entry_attrs) }
       .to change(ThirdPartyToolEntry, :count).by(1)
@@ -45,7 +64,7 @@ RSpec.describe "POST /3rd-party-tools (public submission form)", :third_party_to
     expect(entry).to have_attributes(name: "My Tool", submitter_discord: "my_user", category: category)
     expect(entry.submitted_at).to be_present
     expect(entry.submitter_ip).to be_present
-    expect(ThirdPartyToolSubmissionNotificationWorker).to have_received(:perform_async).with(entry.id)
+    expect(ThirdPartyToolSubmissionNotificationWorker).to have_received(:perform_async).with(entry.id, anything)
 
     expect(response).to redirect_to(third_party_tools_path(anchor: "submit"))
     follow_redirect!

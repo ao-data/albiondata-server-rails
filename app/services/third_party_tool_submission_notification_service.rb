@@ -1,20 +1,21 @@
 # Posts a message about a new 3rd party tool submission to the Discord channel
 # behind DISCORD_SUBMISSIONS_WEBHOOK_URL. Does nothing while that is blank.
 #
-# The review link comes from ADMIN_URL, never from the submitting request: a
-# forged Host header must not be able to put its own link in the message.
+# The review link is passed in by the controller, which only builds it while
+# Rails checks Host headers, so a forged Host cannot put its own link here.
 class ThirdPartyToolSubmissionNotificationService
   DESCRIPTION_LIMIT = 300
 
   # Raised for responses worth retrying (rate limited, Discord-side errors), so Sidekiq retries the job.
   class DeliveryError < StandardError; end
 
-  def self.call(entry_id)
-    new(entry_id).call
+  def self.call(entry_id, admin_url = nil)
+    new(entry_id, admin_url).call
   end
 
-  def initialize(entry_id)
+  def initialize(entry_id, admin_url = nil)
     @entry_id = entry_id
+    @admin_url = admin_url
   end
 
   def call
@@ -63,8 +64,8 @@ class ThirdPartyToolSubmissionNotificationService
   end
 
   def review_line
-    admin_url = ENV["ADMIN_URL"].to_s.strip
-    admin_url.match?(%r{\Ahttps?://\S+\z}) ? "Review: #{admin_url}" : "Review it on the site's /admin page."
+    admin_url = @admin_url.to_s.strip
+    admin_url.match?(%r{\Ahttps?://\S+\z}) ? "Review: #{admin_url}" : "Review it on the site's admin page."
   end
 
   def inline_code(text)
