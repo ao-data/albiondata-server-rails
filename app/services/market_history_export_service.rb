@@ -16,7 +16,8 @@ class MarketHistoryExportService
   SERVERS = %w[west east europe].freeze
   ID_BATCH_SIZE = 1000
   DELETE_PAUSE_SECONDS = 0.05
-  RECORD_PATTERN = /\AINSERT INTO `market_history` VALUES \((\d+),/n
+  # Archives made before --insert-ignore was added have plain INSERT INTO lines.
+  RECORD_PATTERN = /\AINSERT +(?:IGNORE +)?INTO `market_history` VALUES \((\d+),/n
 
   class << self
     def export(server_id, year = nil, month = nil, delete_data = false)
@@ -148,6 +149,7 @@ class MarketHistoryExportService
               "and `timestamp` >= '#{first_day} 00:00:00' and `timestamp` < '#{first_day.next_month} 00:00:00'"
       # --single-transaction reads a consistent snapshot without locking out ingestion.
       # --skip-extended-insert writes one INSERT per row, which count_records and each_archived_ids rely on.
+      # --insert-ignore lets an archive be imported over a full dump that already has some of the same rows.
       mysqldump = [
         { 'MYSQL_PWD' => ENV["MYSQL_#{server_id.upcase}_PASS"].to_s },
         'mysqldump',
@@ -157,6 +159,7 @@ class MarketHistoryExportService
         '--compact',
         '--no-create-info',
         '--skip-extended-insert',
+        '--insert-ignore',
         "--where=#{where}",
         setting(server_id, 'DB'),
         'market_history'

@@ -72,6 +72,18 @@ RSpec.describe MarketHistoryExportService, type: :service do
       expect(Multidb.use(:west) { MarketHistory.all.map(&:attributes) }).to eq(before)
     end
 
+    it 'writes an archive that can be imported over rows that are already there' do
+      add_row(Time.utc(2024, 1, 15))
+      add_row(Time.utc(2024, 1, 16))
+      before = Multidb.use(:west) { MarketHistory.order(:id).map(&:attributes) }
+      described_class.export('west', 2024, 1)
+      Multidb.use(:west) do
+        MarketHistory.first.destroy
+        contents.each_line { |sql| MarketHistory.connection.execute(sql) }
+        expect(MarketHistory.order(:id).map(&:attributes)).to eq(before)
+      end
+    end
+
     %w[west east europe].each do |server|
       it "uses the #{server} database" do
         add_row(Time.utc(2024, 1, 15), server: server.to_sym, item_id: "ITEM_#{server}")
@@ -153,6 +165,15 @@ RSpec.describe MarketHistoryExportService, type: :service do
         described_class.export('west', 2024, 1, true)
         before = File.binread(archive)
         expect(described_class.export('west', 2024, 1, true)).to eq(file: archive, rows: 2, deleted: 0)
+        expect(File.binread(archive)).to eq(before)
+      end
+
+      it 'reuses and deletes from an archive in the older INSERT INTO format' do
+        described_class.export('west', 2024, 1)
+        write_gz(archive, contents.gsub(/^INSERT +IGNORE +INTO/, 'INSERT INTO'))
+        before = File.binread(archive)
+        expect(contents.scan(/^INSERT INTO/).size).to eq(2)
+        expect(described_class.export('west', 2024, 1, true)).to eq(file: archive, rows: 2, deleted: 2)
         expect(File.binread(archive)).to eq(before)
       end
 
