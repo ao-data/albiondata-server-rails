@@ -274,6 +274,53 @@ RSpec.describe MarketHistoryExportService, type: :service do
     end
   end
 
+  describe '.copy_daily_to_monthly' do
+    let(:latest) { File.join(dir, 'db_backup_2024-07-02T03_01_16.tgz') }
+    let(:monthly) { File.join(dir, 'monthly_db_backup_2024-06.tgz') }
+
+    before do
+      write_gz(File.join(dir, 'db_backup_2024-06-30T03_01_39.tgz'), 'older')
+      write_gz(latest, 'latest' * 1000)
+      write_gz(File.join(dir, 'monthly_db_backup_2024-05.tgz'), 'earlier monthly')
+    end
+
+    it 'copies the latest daily, named for the previous month' do
+      expect(described_class.copy_daily_to_monthly('west')).to eq(file: monthly, source: latest)
+      expect(File.binread(monthly)).to eq(File.binread(latest))
+      expect(leftovers.size).to eq(4)
+    end
+
+    it 'uses the previous year in January' do
+      Timecop.freeze(Time.utc(2025, 1, 31)) do
+        expect(described_class.copy_daily_to_monthly('west')[:file]).to end_with('monthly_db_backup_2024-12.tgz')
+      end
+    end
+
+    it 'accepts another month, but not half of one' do
+      expect(described_class.copy_daily_to_monthly('west', 2024, 7)[:file]).to end_with('monthly_db_backup_2024-07.tgz')
+      expect { described_class.copy_daily_to_monthly('west', 2024) }.to raise_error(ArgumentError, /both/)
+    end
+
+    it 'never overwrites an existing monthly file' do
+      write_gz(monthly, 'keep me')
+      expect { described_class.copy_daily_to_monthly('west') }.to raise_error(described_class::ExportError, /already exists/)
+      expect(contents(monthly)).to eq('keep me')
+    end
+
+    it 'raises when there is no daily' do
+      FileUtils.rm(Dir[File.join(dir, 'db_backup_*')])
+      expect { described_class.copy_daily_to_monthly('west') }.to raise_error(described_class::ExportError, /No db_backup/)
+    end
+
+    [4, 20].each do |missing|
+      it "leaves no monthly file when the daily is missing its last #{missing} bytes" do
+        File.binwrite(latest, File.binread(latest)[0...-missing])
+        expect { described_class.copy_daily_to_monthly('west') }.to raise_error(described_class::ExportError, /damaged/)
+        expect(leftovers.size).to eq(3)
+      end
+    end
+  end
+
   describe '.count_month' do
     it 'counts only the given month' do
       [Time.utc(2023, 12, 31), Time.utc(2024, 1, 1), Time.utc(2024, 1, 15), Time.utc(2024, 2, 1)].each { |t| add_row(t) }

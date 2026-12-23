@@ -8,6 +8,7 @@ require 'zlib'
 #   MarketHistoryExportService.export('west', 2026, 6)
 #   MarketHistoryExportService.export('west', 2026, 6, true)       # also delete the exported rows
 #   MarketHistoryExportService.delete_month('west', 2026, 6)       # delete rows that are already in the archive
+#   MarketHistoryExportService.copy_daily_to_monthly('west')       # latest full dump, named for the previous month
 #
 # Every call is safe to repeat: a finished archive is reused, and an interrupted delete picks up where it stopped.
 class MarketHistoryExportService
@@ -43,6 +44,33 @@ class MarketHistoryExportService
       with_lock(file) { delete_archived_rows(server_id, first_day, file) }
     end
 
+    # Copies the newest db_backup_<timestamp>.tgz in the export path to monthly_db_backup_YYYY-MM.tgz. The name is for
+    # the previous month unless another is given. An existing monthly file is never overwritten.
+    def copy_daily_to_monthly(server_id, year = nil, month = nil)
+      first_day = resolve_month(year, month, default: Time.now.utc.to_date.prev_month.beginning_of_month)
+      dir = setting(server_id, 'EXPORT_PATH')
+      # The timestamp in the name sorts in date order.
+      daily = Dir.glob('db_backup_*.tgz', base: dir).max
+      raise ExportError, "No db_backup_*.tgz file in #{dir}" unless daily
+
+      source = File.join(dir, daily)
+      file = File.join(dir, "monthly_db_backup_#{first_day.strftime('%Y-%m')}.tgz")
+      with_lock(file) do
+        raise ExportError, "#{file} already exists" if File.exist?(file)
+
+        partial = hidden_path(file, 'partial')
+        begin
+          FileUtils.copy_file(source, partial)
+          verify_gzip!(partial, source)
+          File.open(partial, &:fsync)
+          File.rename(partial, file)
+        ensure
+          FileUtils.rm_f(partial)
+        end
+      end
+      { file: file, source: source }
+    end
+
     def count_month(server_id, year, month)
       count_rows(server_id, resolve_month(year, month))
     end
@@ -61,8 +89,8 @@ class MarketHistoryExportService
 
     private
 
-    def resolve_month(year, month)
-      return default_month if year.nil? && month.nil?
+    def resolve_month(year, month, default: default_month)
+      return default if year.nil? && month.nil?
       raise ArgumentError, 'Give both year and month, or neither' if year.nil? || month.nil?
 
       Date.new(Integer(year.to_s, 10), Integer(month.to_s, 10), 1)
@@ -220,6 +248,13 @@ class MarketHistoryExportService
 
     def each_line(gz_file, &block)
       Zlib::GzipReader.open(gz_file, external_encoding: Encoding::BINARY) { |gz| gz.each_line(&block) }
+    end
+
+    # Reading to the end verifies the checksum, so this catches a daily that is damaged or still being written.
+    def verify_gzip!(copy, source)
+      Zlib::GzipReader.open(copy) { |gz| nil while gz.read(1.megabyte) }
+    rescue Zlib::Error => e
+      raise ExportError, "#{source} is damaged or still being written (#{e.message})"
     end
 
     def id_first?(server_id)
