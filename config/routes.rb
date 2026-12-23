@@ -19,6 +19,7 @@ Rails.application.routes.draw do
   get "client-faq", to: "pages#faq", as: :client_faq
   get "api", to: "pages#api", as: :api_info
   get "3rd-party-tools", to: "pages#third_party_tools", as: :third_party_tools
+  post "3rd-party-tools", to: "third_party_tool_submissions#create", as: :third_party_tool_submissions, format: false
   get "developer", to: "pages#developer", as: :developer
   get "donate", to: "pages#donate", as: :donate
   get "identifier", to: "pages#identifier", as: :identifier
@@ -30,6 +31,21 @@ Rails.application.routes.draw do
 
   match "/pow", controller: "pow", action: "index", via: :get, :defaults => { :format => 'json' }
   match "/pow/:topic", controller: "pow", action: "reply", via: :post, constraints: { topic: /.*/ }, :defaults => { :format => 'json' }
+
+  namespace :admin, path: Rails.application.config.x.admin_path do
+    root "dashboard#index"
+    get "login", to: "sessions#new", as: :login, format: false
+    post "login", to: "sessions#create", format: false
+    delete "logout", to: "sessions#destroy", as: :logout
+
+    resources :third_party_tool_categories, only: [:new, :create, :edit, :update, :destroy] do
+      patch :move, on: :member
+    end
+    resources :third_party_tool_entries, only: [:new, :create, :edit, :update, :destroy] do
+      patch :move, on: :member
+      patch :status, on: :member, action: :update_status
+    end
+  end
 
   namespace :webhooks, defaults: { format: 'json' } do
     post 'kofi', to: 'kofi#create'

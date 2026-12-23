@@ -1,0 +1,22 @@
+<tr id="<%= dom_id(entry) %>">
+  <td>
+    <strong><%= entry.name %></strong><br>
+    <%= link_to entry.url, entry.url, target: "_blank", rel: "noopener nofollow", class: "admin-table__url" %>
+    <% if entry.description.present? %>
+      <p class="admin-submission__description"><%= entry.description %></p>
+    <% end %>
+  </td>
+  <td><%= entry.category.name %></td>
+  <td>
+    <%= entry.submitter_discord.presence || "—" %>
+    <% if entry.submitted_at %>
+      <br><span class="admin-muted"><%= entry.submitted_at.utc.strftime("%Y-%m-%d %H:%M UTC") %></span>
+    <% end %>
+    <% if entry.submitter_ip.present? %>
+      <br><span class="admin-muted"><%= entry.submitter_ip %></span>
+    <% end %>
+  </td>
+  <td class="admin-table__actions">
+    <%= yield %>
+  </td>
+</tr>

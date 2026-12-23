@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[7.1].define(version: 2026_09_29_050149) do
+ActiveRecord::Schema[7.1].define(version: 2026_12_23_000001) do
   create_table "gold_prices", id: { type: :bigint, unsigned: true }, charset: "latin1", force: :cascade do |t|
     t.timestamp "timestamp"
     t.integer "price", unsigned: true
@@ -81,6 +81,33 @@ ActiveRecord::Schema[7.1].define(version: 2026_09_29_050149) do
     t.index ["item_id"], name: "item_id"
     t.index ["location"], name: "location"
     t.index ["timestamp"], name: "timestamp"
+  end
+
+  create_table "third_party_tool_categories", charset: "utf8mb4", collation: "utf8mb4_unicode_ci", force: :cascade do |t|
+    t.string "name", null: false
+    t.integer "position", default: 0, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["name"], name: "index_third_party_tool_categories_on_name", unique: true
+    t.index ["position"], name: "index_third_party_tool_categories_on_position"
+  end
+
+  create_table "third_party_tool_entries", charset: "utf8mb4", collation: "utf8mb4_unicode_ci", force: :cascade do |t|
+    t.bigint "third_party_tool_category_id", null: false
+    t.string "name", null: false
+    t.string "url", limit: 2048, null: false
+    t.text "description"
+    t.integer "position", default: 0, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.string "status", limit: 16, default: "published", null: false
+    t.string "submitter_discord", limit: 64
+    t.string "submitter_ip", limit: 64
+    t.datetime "submitted_at"
+    t.datetime "reviewed_at"
+    t.index ["status"], name: "index_third_party_tool_entries_on_status"
+    t.index ["third_party_tool_category_id", "position"], name: "index_third_party_tool_entries_on_category_and_position"
+    t.index ["third_party_tool_category_id"], name: "index_third_party_tool_entries_on_third_party_tool_category_id"
   end
 
   create_table "users", charset: "utf8", force: :cascade do |t|

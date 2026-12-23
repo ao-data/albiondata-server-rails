@@ -1,0 +1,11 @@
+<h2 class="page-title">Admin sign in</h2>
+
+<section class="content-section">
+  <%= form_with url: admin_login_path, method: :post, class: "admin-form", data: { turbo: false } do |f| %>
+    <div class="admin-form__field">
+      <%= f.label :token, "Admin token" %>
+      <%= f.password_field :token, required: true, autocomplete: "current-password", autofocus: true, class: "admin-form__input" %>
+    </div>
+    <%= f.submit "Sign in", class: "admin-btn admin-btn--primary" %>
+  <% end %>
+</section>

@@ -1,0 +1,2 @@
+<%= button_to "▲", public_send(path_helper, record, direction: "up"), method: :patch, disabled: first, class: "admin-btn admin-btn--icon", form_class: "admin-inline-form", title: "Move up", aria: { label: "Move up" } %>
+<%= button_to "▼", public_send(path_helper, record, direction: "down"), method: :patch, disabled: last, class: "admin-btn admin-btn--icon", form_class: "admin-inline-form", title: "Move down", aria: { label: "Move down" } %>

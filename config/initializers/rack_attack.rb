@@ -38,6 +38,26 @@ Rack::Attack.throttle('apiv2/5m', limit: ENV['THROTTLE_API_5MIN'].to_i, period: 
   end
 end
 
+# Slow down guessing of ADMIN_TOKEN. The login lives under ADMIN_PATH (see
+# admin_path.rb). The path is normalised (case, repeated or trailing slashes, a
+# format suffix) so variants that still route to the login action are counted too.
+ADMIN_LOGIN_PATH = %r{\A/#{Regexp.escape(Rails.application.config.x.admin_path)}/login(\.[^/]*)?\z}
+Rack::Attack.throttle('admin-login/1m', limit: (ENV['THROTTLE_ADMIN_LOGIN_1MIN'].presence || 10).to_i, period: 1.minute) do |req|
+  path = req.path.to_s.downcase.squeeze('/').chomp('/')
+  if req.post? && path.match?(ADMIN_LOGIN_PATH)
+    req.ip
+  end
+end
+
+# Limit public 3rd party tool submissions (POST /3rd-party-tools) per IP.
+TOOL_SUBMISSION_PATH = %r{\A/3rd-party-tools(\.[^/]*)?\z}
+Rack::Attack.throttle('tool-submissions/1h', limit: (ENV['THROTTLE_TOOL_SUBMISSIONS_1HOUR'].presence || 3).to_i, period: 1.hour) do |req|
+  path = req.path.to_s.downcase.squeeze('/').chomp('/')
+  if req.post? && path.match?(TOOL_SUBMISSION_PATH)
+    req.ip
+  end
+end
+
 unless Rails.env.test?
   Rack::Attack.throttle('apiv2-non-gzip/5m', limit: 1, period: 5.minutes) do |req|
     if req.path.start_with?('/api/v2/')

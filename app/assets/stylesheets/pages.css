@@ -44,7 +44,8 @@ body {
 .page.donate-page,
 .page.identifier-page,
 .page.items-page,
-.page.third-party-tools-page {
+.page.third-party-tools-page,
+.page.admin-page {
   min-height: 100vh;
   background: var(--page-bg);
   color: var(--page-text);
@@ -1505,4 +1506,90 @@ body {
     margin-right: 0;
     text-align: center;
   }
+}
+
+/* 3rd party tools: public submission form */
+.submit-tool__form {
+  margin-top: var(--space);
+}
+
+.submit-tool__field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35em;
+  margin-bottom: var(--space);
+}
+
+.submit-tool__field label {
+  font-weight: 600;
+}
+
+.submit-tool__input {
+  padding: 0.6em 0.8em;
+  border-radius: 8px;
+  border: 1px solid var(--card-border);
+  background: var(--page-bg-subtle);
+  color: var(--page-text);
+  font: inherit;
+}
+
+.submit-tool__input:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+
+.content-section .submit-tool__hint {
+  margin: 0;
+  color: var(--page-text-muted);
+  font-size: 0.875rem;
+}
+
+.submit-tool__button {
+  padding: 0.65em 1.35em;
+  border: 0;
+  border-radius: var(--radius);
+  background: var(--accent);
+  color: var(--page-bg);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background var(--transition);
+}
+
+.submit-tool__button:hover {
+  background: var(--accent-dim);
+}
+
+.submit-tool__flash {
+  margin: 0 0 var(--space);
+  padding: 0.75em 1em;
+  border-radius: 8px;
+  border: 1px solid var(--card-border);
+}
+
+.content-section .submit-tool__flash p {
+  margin: 0;
+}
+
+.submit-tool__flash ul {
+  margin: 0.5em 0 0;
+}
+
+.submit-tool__flash--notice {
+  background: rgba(46, 160, 67, 0.15);
+  border-color: rgba(46, 160, 67, 0.5);
+}
+
+.submit-tool__flash--alert {
+  background: rgba(248, 81, 73, 0.12);
+  border-color: rgba(248, 81, 73, 0.5);
+}
+
+/* Honeypot field: kept out of view and out of the tab order. */
+.submit-tool__hp {
+  position: absolute;
+  left: -10000px;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
 }

@@ -1,0 +1,124 @@
+<h2 class="page-title">Admin</h2>
+
+<section class="content-section" id="pending">
+  <div class="admin-section-header">
+    <h2>Pending review (<%= @pending_entries.size %>)</h2>
+  </div>
+
+  <% if @pending_entries.empty? %>
+    <p class="admin-empty">No submissions waiting for review.</p>
+  <% else %>
+    <table class="admin-table">
+      <thead>
+        <tr><th>Site</th><th>Category</th><th>Submitted by</th><th>Actions</th></tr>
+      </thead>
+      <tbody>
+        <% @pending_entries.each do |entry| %>
+          <%= render layout: "admin/submission_row", locals: { entry: entry } do %>
+            <%= render "admin/status_button", entry: entry, status: "published", label: "Approve", css: "admin-btn--primary", confirm: nil %>
+            <%= render "admin/status_button", entry: entry, status: "rejected", label: "Reject", css: "admin-btn--danger", confirm: "Reject \"#{entry.name}\"?" %>
+            <%= link_to "Edit", edit_admin_third_party_tool_entry_path(entry), class: "admin-btn admin-btn--secondary" %>
+          <% end %>
+        <% end %>
+      </tbody>
+    </table>
+  <% end %>
+</section>
+
+<section class="content-section" id="categories">
+  <div class="admin-section-header">
+    <h2>3rd Party Tool Categories</h2>
+    <%= link_to "New category", new_admin_third_party_tool_category_path, class: "admin-btn admin-btn--primary" %>
+  </div>
+
+  <% if @categories.empty? %>
+    <p class="admin-empty">No categories yet.</p>
+  <% else %>
+    <table class="admin-table">
+      <thead>
+        <tr><th>Order</th><th>Name</th><th>Entries</th><th>Actions</th></tr>
+      </thead>
+      <tbody>
+        <% @categories.each_with_index do |category, i| %>
+          <tr id="<%= dom_id(category) %>">
+            <td class="admin-table__order"><%= render "admin/move_buttons", record: category, path_helper: :move_admin_third_party_tool_category_path, first: i.zero?, last: i == @categories.size - 1 %></td>
+            <td><%= category.name %></td>
+            <td><%= category.listed_entries.size %></td>
+            <td class="admin-table__actions">
+              <%= link_to "Edit", edit_admin_third_party_tool_category_path(category), class: "admin-btn admin-btn--secondary" %>
+              <%= button_to "Delete", admin_third_party_tool_category_path(category), method: :delete, class: "admin-btn admin-btn--danger", form_class: "admin-inline-form", data: { turbo_confirm: "Delete category \"#{category.name}\"?" } %>
+            </td>
+          </tr>
+        <% end %>
+      </tbody>
+    </table>
+  <% end %>
+</section>
+
+<section class="content-section" id="entries">
+  <div class="admin-section-header">
+    <h2>3rd Party Entries</h2>
+    <% if @categories.any? %>
+      <%= link_to "New entry", new_admin_third_party_tool_entry_path, class: "admin-btn admin-btn--primary" %>
+    <% end %>
+  </div>
+
+  <% if @categories.empty? %>
+    <p class="admin-empty">Create a category before adding entries.</p>
+  <% end %>
+
+  <% @categories.each do |category| %>
+    <h3 id="<%= dom_id(category, :entries) %>"><%= category.name %></h3>
+    <% entries = category.listed_entries.to_a %>
+    <% if entries.empty? %>
+      <p class="admin-empty">No entries in this category. <%= link_to "Add one", new_admin_third_party_tool_entry_path(category_id: category.id) %>.</p>
+    <% else %>
+      <table class="admin-table">
+        <thead>
+          <tr><th>Order</th><th>Name</th><th>URL</th><th>Status</th><th>Actions</th></tr>
+        </thead>
+        <tbody>
+          <% entries.each_with_index do |entry, i| %>
+            <tr id="<%= dom_id(entry) %>" class="<%= "admin-table__row--hidden" if entry.hidden? %>">
+              <td class="admin-table__order"><%= render "admin/move_buttons", record: entry, path_helper: :move_admin_third_party_tool_entry_path, first: i.zero?, last: i == entries.size - 1 %></td>
+              <td><%= entry.name %></td>
+              <td class="admin-table__url"><%= link_to entry.url, entry.url, target: "_blank", rel: "noopener" %></td>
+              <td><span class="admin-status admin-status--<%= entry.status %>"><%= entry.status %></span></td>
+              <td class="admin-table__actions">
+                <% if entry.published? %>
+                  <%= render "admin/status_button", entry: entry, status: "hidden", label: "Hide", css: "admin-btn--secondary", confirm: nil %>
+                <% else %>
+                  <%= render "admin/status_button", entry: entry, status: "published", label: "Publish", css: "admin-btn--primary", confirm: nil %>
+                <% end %>
+                <%= link_to "Edit", edit_admin_third_party_tool_entry_path(entry), class: "admin-btn admin-btn--secondary" %>
+                <%= button_to "Delete", admin_third_party_tool_entry_path(entry), method: :delete, class: "admin-btn admin-btn--danger", form_class: "admin-inline-form", data: { turbo_confirm: "Delete entry \"#{entry.name}\"?" } %>
+              </td>
+            </tr>
+          <% end %>
+        </tbody>
+      </table>
+    <% end %>
+  <% end %>
+</section>
+
+<section class="content-section" id="rejected">
+  <details>
+    <summary><h2 class="admin-details-heading">Rejected submissions (<%= @rejected_entries.size %>)</h2></summary>
+    <p class="admin-muted">Kept so the same site is refused if it is submitted again. Delete one to allow it to be resubmitted.</p>
+    <% if @rejected_entries.any? %>
+      <table class="admin-table">
+        <thead>
+          <tr><th>Site</th><th>Category</th><th>Submitted by</th><th>Actions</th></tr>
+        </thead>
+        <tbody>
+          <% @rejected_entries.each do |entry| %>
+            <%= render layout: "admin/submission_row", locals: { entry: entry } do %>
+              <%= render "admin/status_button", entry: entry, status: "pending", label: "Back to pending", css: "admin-btn--secondary", confirm: nil %>
+              <%= button_to "Delete", admin_third_party_tool_entry_path(entry), method: :delete, class: "admin-btn admin-btn--danger", form_class: "admin-inline-form", data: { turbo_confirm: "Delete \"#{entry.name}\"? It can then be submitted again." } %>
+            <% end %>
+          <% end %>
+        </tbody>
+      </table>
+    <% end %>
+  </details>
+</section>

@@ -1,0 +1,251 @@
+/* Admin pages (under ADMIN_PATH, default /admin). Builds on the variables and layout in pages.css. */
+
+.admin-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.admin-header__links {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
+.admin-header__links a {
+  color: var(--link);
+  text-decoration: none;
+}
+
+.admin-inline-form {
+  display: inline-block;
+  margin: 0;
+}
+
+.admin-btn {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.35em 0.9em;
+  border-radius: 8px;
+  border: 1px solid var(--card-border);
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.5;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background var(--transition), border-color var(--transition), color var(--transition);
+}
+
+/* `.content-section a` gives links a transparent bottom border (an underline on
+   hover); links styled as buttons need their full border back. Variants below
+   set their own border colour. */
+.content-section a.admin-btn,
+.content-section a.admin-btn:hover {
+  border: 1px solid var(--card-border);
+}
+
+.admin-btn--primary,
+.content-section a.admin-btn--primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--page-bg);
+}
+
+.admin-btn--primary:hover,
+.content-section a.admin-btn--primary:hover {
+  background: var(--accent-dim);
+  border-color: var(--accent-dim);
+  color: var(--page-bg);
+}
+
+.admin-btn--secondary,
+.content-section a.admin-btn--secondary {
+  background: var(--card-bg-solid);
+  color: var(--page-text);
+}
+
+.admin-btn--secondary:hover,
+.content-section a.admin-btn--secondary:hover {
+  background: rgba(48, 54, 61, 0.6);
+  border-color: var(--card-border);
+  color: var(--page-text);
+}
+
+.admin-btn--danger {
+  background: transparent;
+  border-color: rgba(248, 81, 73, 0.5);
+  color: #f85149;
+}
+
+.admin-btn--danger:hover {
+  background: rgba(248, 81, 73, 0.15);
+}
+
+.admin-btn--icon {
+  padding: 0.2em 0.55em;
+  background: var(--card-bg-solid);
+  color: var(--page-text);
+}
+
+.admin-btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.admin-flash {
+  margin: 0 0 var(--space);
+  padding: 0.75em 1em;
+  border-radius: 8px;
+  border: 1px solid var(--card-border);
+}
+
+.admin-flash ul {
+  margin: 0.5em 0 0;
+}
+
+.admin-flash p {
+  margin: 0;
+}
+
+.admin-flash--notice {
+  background: rgba(46, 160, 67, 0.15);
+  border-color: rgba(46, 160, 67, 0.5);
+}
+
+.admin-flash--alert {
+  background: rgba(248, 81, 73, 0.12);
+  border-color: rgba(248, 81, 73, 0.5);
+}
+
+.admin-section-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 0.75em;
+  border-bottom: 1px solid var(--card-border);
+}
+
+.content-section .admin-section-header h2 {
+  margin: 0;
+  border-bottom: 0;
+}
+
+.admin-section-header .admin-btn {
+  margin-bottom: 0.5em;
+}
+
+.admin-empty {
+  color: var(--page-text-muted);
+}
+
+.admin-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-bottom: var(--space);
+  font-size: 0.9375rem;
+}
+
+.admin-table th,
+.admin-table td {
+  padding: 0.5em 0.6em;
+  border-bottom: 1px solid var(--card-border);
+  text-align: left;
+  vertical-align: middle;
+}
+
+.admin-table th {
+  color: var(--page-text-muted);
+  font-weight: 600;
+}
+
+.admin-table__order,
+.admin-table__actions {
+  white-space: nowrap;
+  width: 1%;
+}
+
+.admin-table__url {
+  word-break: break-all;
+}
+
+.admin-form__field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35em;
+  margin-bottom: var(--space);
+}
+
+.admin-form__field label {
+  font-weight: 600;
+}
+
+.admin-form__input {
+  padding: 0.6em 0.8em;
+  border-radius: 8px;
+  border: 1px solid var(--card-border);
+  background: var(--page-bg-subtle);
+  color: var(--page-text);
+  font: inherit;
+}
+
+.admin-form__input:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+
+.content-section .admin-form__hint {
+  margin: 0;
+  color: var(--page-text-muted);
+  font-size: 0.875rem;
+}
+
+.admin-form__actions {
+  display: flex;
+  gap: 0.75rem;
+}
+
+.admin-muted {
+  color: var(--page-text-muted);
+  font-size: 0.875rem;
+}
+
+.content-section .admin-submission__description {
+  margin: 0.4em 0 0;
+  color: var(--page-text-muted);
+  font-size: 0.875rem;
+  white-space: pre-line;
+}
+
+.admin-table__row--hidden td {
+  opacity: 0.6;
+}
+
+.admin-status {
+  display: inline-block;
+  padding: 0.1em 0.6em;
+  border-radius: var(--radius-pill);
+  font-size: 0.8125rem;
+  border: 1px solid var(--card-border);
+}
+
+.admin-status--published {
+  background: rgba(46, 160, 67, 0.15);
+  border-color: rgba(46, 160, 67, 0.5);
+}
+
+.admin-status--hidden {
+  color: var(--page-text-muted);
+}
+
+.content-section summary {
+  cursor: pointer;
+}
+
+.content-section .admin-details-heading {
+  display: inline;
+  border-bottom: 0;
+}
