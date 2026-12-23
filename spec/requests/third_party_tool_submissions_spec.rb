@@ -45,7 +45,7 @@ RSpec.describe "POST /3rd-party-tools (public submission form)", :third_party_to
     expect(entry).to have_attributes(name: "My Tool", submitter_discord: "my_user", category: category)
     expect(entry.submitted_at).to be_present
     expect(entry.submitter_ip).to be_present
-    expect(ThirdPartyToolSubmissionNotificationWorker).to have_received(:perform_async).with(entry.id, "http://www.example.com/admin")
+    expect(ThirdPartyToolSubmissionNotificationWorker).to have_received(:perform_async).with(entry.id)
 
     expect(response).to redirect_to(third_party_tools_path(anchor: "submit"))
     follow_redirect!

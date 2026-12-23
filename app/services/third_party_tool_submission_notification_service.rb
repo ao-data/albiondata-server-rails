@@ -1,15 +1,17 @@
 # Posts a message about a new 3rd party tool submission to the Discord channel
 # behind DISCORD_SUBMISSIONS_WEBHOOK_URL. Does nothing while that is blank.
+#
+# The review link comes from ADMIN_URL, never from the submitting request: a
+# forged Host header must not be able to put its own link in the message.
 class ThirdPartyToolSubmissionNotificationService
   DESCRIPTION_LIMIT = 300
 
-  def self.call(entry_id, admin_url)
-    new(entry_id, admin_url).call
+  def self.call(entry_id)
+    new(entry_id).call
   end
 
-  def initialize(entry_id, admin_url)
+  def initialize(entry_id)
     @entry_id = entry_id
-    @admin_url = admin_url
   end
 
   def call
@@ -41,8 +43,13 @@ class ThirdPartyToolSubmissionNotificationService
       "Category: #{plain(entry.category.name)}",
       "Submitted by Discord user: `#{entry.submitter_discord.to_s.delete('`')}`",
       "> #{plain(entry.description.to_s.truncate(DESCRIPTION_LIMIT)).gsub("\n", "\n> ")}",
-      "Review: #{@admin_url}"
+      review_line
     ].join("\n")
+  end
+
+  def review_line
+    admin_url = ENV["ADMIN_URL"].to_s.strip
+    admin_url.match?(%r{\Ahttps?://\S+\z}) ? "Review: #{admin_url}" : "Review it on the site's /admin page."
   end
 
   # Strips characters that would let submitted text change Discord formatting.

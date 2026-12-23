@@ -9,7 +9,7 @@ RSpec.describe ThirdPartyToolSubmissionNotificationService, :third_party_tools d
   end
 
   around do |example|
-    with_env("DISCORD_SUBMISSIONS_WEBHOOK_URL" => webhook) { example.run }
+    with_env("DISCORD_SUBMISSIONS_WEBHOOK_URL" => webhook, "ADMIN_URL" => "https://aodp.example/admin") { example.run }
   end
 
   context "when DISCORD_SUBMISSIONS_WEBHOOK_URL is set" do
@@ -26,14 +26,24 @@ RSpec.describe ThirdPartyToolSubmissionNotificationService, :third_party_tools d
         expect(body["content"]).to include("> is a tool.\n> @here line two")
       end
 
-      described_class.call(entry.id, "https://aodp.example/admin")
+      described_class.call(entry.id)
+    end
+
+    it "leaves out the link when ADMIN_URL is not set" do
+      expect(HTTParty).to receive(:post) do |_url, options|
+        content = JSON.parse(options[:body])["content"]
+        expect(content).to include("Review it on the site's /admin page.")
+        expect(content).not_to include("http://www.example.com")
+      end
+
+      with_env("ADMIN_URL" => "") { described_class.call(entry.id) }
     end
 
     it "does nothing once the entry has been reviewed or deleted" do
       expect(HTTParty).not_to receive(:post)
       entry.update!(status: "rejected")
-      described_class.call(entry.id, "https://aodp.example/admin")
-      described_class.call(0, "https://aodp.example/admin")
+      described_class.call(entry.id)
+      described_class.call(0)
     end
   end
 
@@ -42,7 +52,7 @@ RSpec.describe ThirdPartyToolSubmissionNotificationService, :third_party_tools d
 
     it "does nothing" do
       expect(HTTParty).not_to receive(:post)
-      described_class.call(entry.id, "https://aodp.example/admin")
+      described_class.call(entry.id)
     end
   end
 end

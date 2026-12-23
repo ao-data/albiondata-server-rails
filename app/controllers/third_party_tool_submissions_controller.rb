@@ -23,7 +23,7 @@ class ThirdPartyToolSubmissionsController < ApplicationController
     ))
 
     if @submission.save(context: :submission)
-      ThirdPartyToolSubmissionNotificationWorker.perform_async(@submission.id, admin_root_url)
+      ThirdPartyToolSubmissionNotificationWorker.perform_async(@submission.id)
       redirect_to third_party_tools_path(anchor: "submit"), flash: { submission_notice: THANK_YOU }
     else
       render_page(:unprocessable_content)

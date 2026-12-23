@@ -103,7 +103,8 @@ resubmitted). Only published/hidden entries take part in ordering. Public submis
 (`ThirdPartyToolSubmissionsController`, POST `/3rd-party-tools`) are guarded by invisible checks
 only: a honeypot field and a signed minimum-time token (`ThirdPartyToolSubmissionFormService`), a
 Rack::Attack limit (`THROTTLE_TOOL_SUBMISSIONS_1HOUR`), and a duplicate-URL check. New submissions
-post to Discord via `DISCORD_SUBMISSIONS_WEBHOOK_URL` (skipped when blank).
+post to Discord via `DISCORD_SUBMISSIONS_WEBHOOK_URL` (skipped when blank), linking to
+`ADMIN_URL` (configured, never taken from the request).
 
 ### Public API
 
