@@ -1,5 +1,5 @@
 # Creates the categories that the static 3rd party tools page was split into.
-# Entries are imported separately by the temporary `aodp:third_party_tools:import` rake task.
+# Entries were imported separately by a one-off rake task (since removed) and are now managed in the admin.
 class SeedThirdPartyToolCategories < ActiveRecord::Migration[7.1]
   CATEGORIES = [
     "Sites and tools built on AODP",
