@@ -39,9 +39,12 @@
   transition: background var(--transition), border-color var(--transition), color var(--transition);
 }
 
+/* `.content-section a` gives links a transparent bottom border (an underline on
+   hover); links styled as buttons need their full border back. Variants below
+   set their own border colour. */
 .content-section a.admin-btn,
 .content-section a.admin-btn:hover {
-  border-bottom-width: 1px;
+  border: 1px solid var(--card-border);
 }
 
 .admin-btn--primary,
