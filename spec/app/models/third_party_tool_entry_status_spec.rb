@@ -96,6 +96,14 @@ RSpec.describe ThirdPartyToolEntry, "statuses and submissions", :third_party_too
     end
   end
 
+  describe "name" do
+    it "must be a single line" do
+      entry = build(:third_party_tool_entry, category: category, name: "Tool\nReview: https://evil.example")
+      expect(entry).not_to be_valid
+      expect(entry.errors[:name]).to include("must be a single line of text")
+    end
+  end
+
   describe ".normalize_url" do
     it "ignores scheme, www., case and a trailing slash" do
       expect(described_class.normalize_url("https://www.Example.com/Tools/")).to eq("example.com/Tools")

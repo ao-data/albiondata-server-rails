@@ -36,13 +36,16 @@ class ThirdPartyToolSubmissionNotificationService
 
   private
 
+  # Submitted text (name, description) is only ever placed inside inline code
+  # or a code block, so it cannot add formatting, links or extra lines.
   def message(entry)
     [
       "📝 New 3rd party tool submission awaiting review",
-      "**#{plain(entry.name)}** — <#{entry.url}>",
-      "Category: #{plain(entry.category.name)}",
-      "Submitted by Discord user: `#{entry.submitter_discord.to_s.delete('`')}`",
-      "> #{plain(entry.description.to_s.truncate(DESCRIPTION_LIMIT)).gsub("\n", "\n> ")}",
+      "Name: #{inline_code(entry.name)}",
+      "URL: <#{entry.url}>",
+      "Category: #{inline_code(entry.category.name)}",
+      "Submitted by Discord user: #{inline_code(entry.submitter_discord)}",
+      code_block(entry.description.to_s.truncate(DESCRIPTION_LIMIT)),
       review_line
     ].join("\n")
   end
@@ -52,8 +55,13 @@ class ThirdPartyToolSubmissionNotificationService
     admin_url.match?(%r{\Ahttps?://\S+\z}) ? "Review: #{admin_url}" : "Review it on the site's /admin page."
   end
 
-  # Strips characters that would let submitted text change Discord formatting.
-  def plain(text)
-    text.to_s.gsub(/[*_~`|>\[\]()<]/, "")
+  def inline_code(text)
+    single_line = text.to_s.gsub(/[[:cntrl:][:space:]]+/, " ").delete("`").strip
+    "`#{single_line.presence || '-'}`"
+  end
+
+  def code_block(text)
+    body = text.to_s.delete("`").gsub(/[^[:print:]\n]/, "").strip
+    "```\n#{body.presence || '-'}\n```"
   end
 end

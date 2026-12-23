@@ -46,6 +46,7 @@ class ThirdPartyToolEntry < ApplicationRecord
   before_validation :normalize_submitter_discord
 
   validates :name, presence: true, length: { maximum: 255 }
+  validates :name, format: { without: /[[:cntrl:]]/, message: "must be a single line of text" }
   validates :url, presence: true, length: { maximum: 2048 }
   validates :description, length: { maximum: 2000 }
   validate :url_must_be_http
