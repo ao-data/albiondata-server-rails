@@ -17,6 +17,7 @@ services:
     restart: no
     volumes:
       - ./:/rails
+      - ./exports:/exports
     environment:
       RUN_MODE: ${RUN_MODE}
 
