@@ -41,3 +41,19 @@ RSpec.configure do |config|
     Rack::Attack.enabled = rack_attack_enabled
   end
 end
+
+module ThirdPartyToolSubmissionHelpers
+  # Form fields as a person filling in the public form would send them,
+  # with a token issued long enough ago to pass the minimum-time check.
+  def submission_form_params(entry_attrs = {}, rendered_at: 10.seconds.ago, **extra)
+    {
+      ThirdPartyToolSubmissionFormService::TOKEN_FIELD => ThirdPartyToolSubmissionFormService.issue_token(now: rendered_at),
+      ThirdPartyToolSubmissionFormService::HONEYPOT_FIELD => "",
+      third_party_tool_entry: entry_attrs
+    }.merge(extra)
+  end
+end
+
+RSpec.configure do |config|
+  config.include ThirdPartyToolSubmissionHelpers
+end

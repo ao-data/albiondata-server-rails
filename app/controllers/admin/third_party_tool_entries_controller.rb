@@ -2,7 +2,7 @@ module Admin
   class ThirdPartyToolEntriesController < BaseController
     include ThirdPartyToolsDatabase
 
-    before_action :set_entry, only: [:edit, :update, :destroy, :move]
+    before_action :set_entry, only: [:edit, :update, :destroy, :move, :update_status]
     before_action :set_categories, only: [:new, :create, :edit, :update]
 
     def new
@@ -39,7 +39,28 @@ module Admin
       redirect_to admin_root_path(anchor: "entries"), status: :see_other
     end
 
+    # Approve / reject a submission, or hide / re-publish a listed entry.
+    def update_status
+      status = params[:status].to_s
+      unless ThirdPartyToolEntry::STATUSES.include?(status)
+        return redirect_to admin_root_path(anchor: "entries"), alert: "Unknown status.", status: :see_other
+      end
+
+      reviewed = @entry.pending? && status != "pending"
+      @entry.status = status
+      @entry.reviewed_at = Time.current if reviewed
+      if @entry.save
+        redirect_to admin_root_path(anchor: status_anchor(status)), notice: "Entry \"#{@entry.name}\" is now #{status}.", status: :see_other
+      else
+        redirect_to admin_root_path(anchor: "entries"), alert: "Entry \"#{@entry.name}\" could not be updated: #{@entry.errors.full_messages.to_sentence}", status: :see_other
+      end
+    end
+
     private
+
+    def status_anchor(status)
+      { "pending" => "pending", "rejected" => "rejected" }.fetch(status, "entries")
+    end
 
     def set_entry
       @entry = ThirdPartyToolEntry.find(params[:id])

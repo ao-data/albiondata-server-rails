@@ -21,6 +21,16 @@ class ThirdPartyToolCategory < ApplicationRecord
            inverse_of: :category,
            dependent: :restrict_with_error
 
+  # Entries reviewed and kept in the category's ordered list (published or hidden).
+  has_many :listed_entries, -> { listed.ordered },
+           class_name: "ThirdPartyToolEntry",
+           inverse_of: :category
+
+  # Entries shown on the public page.
+  has_many :published_entries, -> { published.ordered },
+           class_name: "ThirdPartyToolEntry",
+           inverse_of: :category
+
   validates :name, presence: true, length: { maximum: 255 }, uniqueness: { case_sensitive: false }
 
   private

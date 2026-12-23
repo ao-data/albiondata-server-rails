@@ -9,7 +9,10 @@ class CreateThirdPartyTools < ActiveRecord::Migration[7.1]
     add_index :third_party_tool_categories, :position
 
     create_table :third_party_tool_entries, charset: "utf8mb4", collation: "utf8mb4_unicode_ci" do |t|
-      t.references :third_party_tool_category, null: false, foreign_key: true
+      # No database foreign key: schema reloads (db:setup) cannot drop the categories
+      # table while it is referenced. ThirdPartyToolCategory refuses to delete a
+      # category that still has entries (dependent: :restrict_with_error).
+      t.references :third_party_tool_category, null: false
       t.string :name, null: false
       t.string :url, null: false, limit: 2048
       t.text :description

@@ -204,3 +204,45 @@
   display: flex;
   gap: 0.75rem;
 }
+
+.admin-muted {
+  color: var(--page-text-muted);
+  font-size: 0.875rem;
+}
+
+.content-section .admin-submission__description {
+  margin: 0.4em 0 0;
+  color: var(--page-text-muted);
+  font-size: 0.875rem;
+  white-space: pre-line;
+}
+
+.admin-table__row--hidden td {
+  opacity: 0.6;
+}
+
+.admin-status {
+  display: inline-block;
+  padding: 0.1em 0.6em;
+  border-radius: var(--radius-pill);
+  font-size: 0.8125rem;
+  border: 1px solid var(--card-border);
+}
+
+.admin-status--published {
+  background: rgba(46, 160, 67, 0.15);
+  border-color: rgba(46, 160, 67, 0.5);
+}
+
+.admin-status--hidden {
+  color: var(--page-text-muted);
+}
+
+.content-section summary {
+  cursor: pointer;
+}
+
+.content-section .admin-details-heading {
+  display: inline;
+  border-bottom: 0;
+}

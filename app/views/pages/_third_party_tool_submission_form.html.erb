@@ -1,0 +1,64 @@
+<section class="content-section submit-tool" id="submit">
+  <h2>Submit your site</h2>
+  <p>If you have a project you'd like to have listed here, tell us about it below. Submissions are reviewed by an admin before they appear on this page.</p>
+
+  <%# Own flash keys, so messages meant for the admin never show up here. %>
+  <% if flash[:submission_notice].present? %>
+    <p class="submit-tool__flash submit-tool__flash--notice" role="status"><%= flash[:submission_notice] %></p>
+  <% end %>
+  <% if flash[:submission_alert].present? %>
+    <p class="submit-tool__flash submit-tool__flash--alert" role="alert"><%= flash[:submission_alert] %></p>
+  <% end %>
+
+  <% if categories.any? %>
+    <%= form_with model: submission, url: third_party_tool_submissions_path(anchor: "submit"), method: :post, class: "submit-tool__form", data: { turbo: false } do |f| %>
+      <% if submission.errors.any? %>
+        <div class="submit-tool__flash submit-tool__flash--alert" role="alert">
+          <p>Please fix the following:</p>
+          <ul>
+            <% submission.errors.full_messages.each do |message| %>
+              <li><%= message %></li>
+            <% end %>
+          </ul>
+        </div>
+      <% end %>
+
+      <%= hidden_field_tag ThirdPartyToolSubmissionFormService::TOKEN_FIELD, ThirdPartyToolSubmissionFormService.issue_token, id: nil %>
+
+      <%# Honeypot: hidden from people, filled in by naive bots. %>
+      <div class="submit-tool__hp" aria-hidden="true">
+        <label for="submit_tool_website">Leave this field empty</label>
+        <input type="text" name="<%= ThirdPartyToolSubmissionFormService::HONEYPOT_FIELD %>" id="submit_tool_website" value="" tabindex="-1" autocomplete="off">
+      </div>
+
+      <div class="submit-tool__field">
+        <%= f.label :name, "Site name" %>
+        <%= f.text_field :name, required: true, maxlength: 255, class: "submit-tool__input" %>
+      </div>
+
+      <div class="submit-tool__field">
+        <%= f.label :url, "URL" %>
+        <%= f.url_field :url, required: true, maxlength: 2048, placeholder: "https://", class: "submit-tool__input" %>
+      </div>
+
+      <div class="submit-tool__field">
+        <%= f.label :third_party_tool_category_id, "Category" %>
+        <%= f.collection_select :third_party_tool_category_id, categories, :id, :name, {}, required: true, class: "submit-tool__input" %>
+      </div>
+
+      <div class="submit-tool__field">
+        <%= f.label :description %>
+        <%= f.text_area :description, required: true, maxlength: 2000, rows: 5, class: "submit-tool__input" %>
+        <p class="submit-tool__hint">What does it do, and how does it use AODP data? It is shown after your site's name, e.g. "<em>Your Site</em> is a free crafting calculator built on AODP prices…".</p>
+      </div>
+
+      <div class="submit-tool__field">
+        <%= f.label :submitter_discord, "Your Discord username" %>
+        <%= f.text_field :submitter_discord, required: true, maxlength: 64, autocomplete: "off", class: "submit-tool__input" %>
+        <p class="submit-tool__hint">If an admin needs to contact you about your submission, it will be done through Discord, in one of the channels of the <%= link_to "Albion Online Fansites Discord server", "https://discord.gg/TjWdq24", target: "_blank", rel: "noopener" %>. It is not shown on this page.</p>
+      </div>
+
+      <%= f.submit "Submit for review", class: "submit-tool__button" %>
+    <% end %>
+  <% end %>
+</section>

@@ -42,6 +42,6 @@ module Positionable
   private
 
   def assign_last_position
-    self.position = (position_scope.maximum(:position) || -1) + 1
+    self.position = (position_scope.where.not(id: id).maximum(:position) || -1) + 1
   end
 end

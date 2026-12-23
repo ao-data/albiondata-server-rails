@@ -45,7 +45,8 @@ RSpec.describe "GET /3rd-party-tools", :third_party_tools, type: :request do
     get third_party_tools_path
 
     html = Nokogiri::HTML(response.body)
-    expect(html.css("main section.content-section h2").map(&:text)).to eq(%w[Second First])
+    tool_sections = html.css("main section.content-section").select { |sec| sec.at_css("ul.project-list") }
+    expect(tool_sections.map { |sec| sec.at_css("h2").text }).to eq(%w[Second First])
     expect(html.css("ul.project-list > li a").map(&:text)).to eq(%w[Three Two One])
   end
 
@@ -55,8 +56,21 @@ RSpec.describe "GET /3rd-party-tools", :third_party_tools, type: :request do
 
     get third_party_tools_path
 
-    expect(response.body).to include("Full category")
-    expect(response.body).not_to include("Empty category")
+    headings = Nokogiri::HTML(response.body).css("main section.content-section").select { |sec| sec.at_css("ul.project-list") }.map { |sec| sec.at_css("h2").text }
+    expect(headings).to eq(["Full category"])
+  end
+
+  it "shows only published entries" do
+    category = create(:third_party_tool_category, name: "Tools")
+    create(:third_party_tool_entry, category: category, name: "Live")
+    create(:third_party_tool_entry, :hidden, category: category, name: "Turned off")
+    create(:third_party_tool_entry, :pending, category: category, name: "Waiting")
+    create(:third_party_tool_entry, :rejected, category: category, name: "Declined")
+
+    get third_party_tools_path
+
+    expect(Nokogiri::HTML(response.body).css("ul.project-list li a").map(&:text)).to eq(["Live"])
+    expect(response.body).not_to include("Turned off", "Waiting", "Declined")
   end
 
   it "still renders when there are no entries at all" do

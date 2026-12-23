@@ -19,6 +19,7 @@ Rails.application.routes.draw do
   get "client-faq", to: "pages#faq", as: :client_faq
   get "api", to: "pages#api", as: :api_info
   get "3rd-party-tools", to: "pages#third_party_tools", as: :third_party_tools
+  post "3rd-party-tools", to: "third_party_tool_submissions#create", as: :third_party_tool_submissions, format: false
   get "developer", to: "pages#developer", as: :developer
   get "donate", to: "pages#donate", as: :donate
   get "identifier", to: "pages#identifier", as: :identifier
@@ -42,6 +43,7 @@ Rails.application.routes.draw do
     end
     resources :third_party_tool_entries, only: [:new, :create, :edit, :update, :destroy] do
       patch :move, on: :member
+      patch :status, on: :member, action: :update_status
     end
   end
 

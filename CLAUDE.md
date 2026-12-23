@@ -97,6 +97,14 @@ whatever the request's subdomain. It's managed at `/admin`, which signs in with 
 (`AdminTokenService`); login is refused while that is unset or left at the `.env.sample` default.
 POST `/admin/login` is throttled by Rack::Attack (`THROTTLE_ADMIN_LOGIN_1MIN`).
 
+Entries have a `status`: `published` (shown), `hidden` (turned off), `pending` (submitted through
+the public form on the page, unreviewed) and `rejected` (kept so the same URL is refused if
+resubmitted). Only published/hidden entries take part in ordering. Public submissions
+(`ThirdPartyToolSubmissionsController`, POST `/3rd-party-tools`) are guarded by invisible checks
+only: a honeypot field and a signed minimum-time token (`ThirdPartyToolSubmissionFormService`), a
+Rack::Attack limit (`THROTTLE_TOOL_SUBMISSIONS_1HOUR`), and a duplicate-URL check. New submissions
+post to Discord via `DISCORD_SUBMISSIONS_WEBHOOK_URL` (skipped when blank).
+
 ### Public API
 
 `app/controllers/api/v2/stats/` — `prices`, `history`, `gold`, `festivities`, `identifier`. All

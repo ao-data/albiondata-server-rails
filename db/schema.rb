@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[7.1].define(version: 2026_12_19_000002) do
+ActiveRecord::Schema[7.1].define(version: 2026_12_23_000001) do
   create_table "gold_prices", id: { type: :bigint, unsigned: true }, charset: "latin1", force: :cascade do |t|
     t.timestamp "timestamp"
     t.integer "price", unsigned: true
@@ -100,6 +100,12 @@ ActiveRecord::Schema[7.1].define(version: 2026_12_19_000002) do
     t.integer "position", default: 0, null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.string "status", limit: 16, default: "published", null: false
+    t.string "submitter_discord", limit: 64
+    t.string "submitter_ip", limit: 64
+    t.datetime "submitted_at"
+    t.datetime "reviewed_at"
+    t.index ["status"], name: "index_third_party_tool_entries_on_status"
     t.index ["third_party_tool_category_id", "position"], name: "index_third_party_tool_entries_on_category_and_position"
     t.index ["third_party_tool_category_id"], name: "index_third_party_tool_entries_on_third_party_tool_category_id"
   end
@@ -114,5 +120,4 @@ ActiveRecord::Schema[7.1].define(version: 2026_12_19_000002) do
     t.datetime "updated_at", null: false
   end
 
-  add_foreign_key "third_party_tool_entries", "third_party_tool_categories"
 end

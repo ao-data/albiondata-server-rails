@@ -3,7 +3,7 @@
     <div class="site-header__inner">
       <h1 class="site-title"><%= link_to "The Albion Online Data Project", root_path %></h1>
       <p class="site-tagline">Realtime market and gold data for Albion Online</p>
-      <%= render "nav", current: :third_party_tools %>
+      <%= render "pages/nav", current: :third_party_tools %>
     </div>
   </header>
 
@@ -16,19 +16,18 @@
     <p class="lead">The best way to make use of the data stored by AODP is by using the tools that are built on it:</p>
 
     <% @categories.each do |category| %>
+      <% next if category.published_entries.empty? %>
       <section class="content-section">
         <h2><%= category.name %></h2>
         <ul class="project-list">
-          <% category.entries.each do |entry| %>
+          <% category.published_entries.each do |entry| %>
             <li><%= third_party_tool_entry_content(entry) %></li>
           <% end %>
         </ul>
       </section>
     <% end %>
 
-    <section class="content-section">
-      <p>If you have a project you'd like to have listed here, open an issue on the server/website github repo <%= link_to "here", "https://github.com/ao-data/albiondata-server-rails/issues", target: "_blank", rel: "noopener" %> with its name, link and a short description.</p>
-    </section>
+    <%= render "pages/third_party_tool_submission_form", submission: @submission, categories: @categories %>
   </main>
 
   <footer class="site-footer">

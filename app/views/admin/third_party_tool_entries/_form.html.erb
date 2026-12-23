@@ -1,5 +1,14 @@
 <%= form_with model: [:admin, entry], class: "admin-form" do |f| %>
   <%= render "admin/errors", record: entry %>
+  <% if entry.persisted? %>
+    <p class="admin-muted">
+      Status: <span class="admin-status admin-status--<%= entry.status %>"><%= entry.status %></span>
+      <% if entry.submitter_discord.present? %>
+        · Submitted by Discord user <strong><%= entry.submitter_discord %></strong>
+        <% if entry.submitted_at %>on <%= entry.submitted_at.utc.strftime("%Y-%m-%d %H:%M UTC") %><% end %>
+      <% end %>
+    </p>
+  <% end %>
   <div class="admin-form__field">
     <%= f.label :third_party_tool_category_id, "Category" %>
     <%= f.collection_select :third_party_tool_category_id, categories, :id, :name, {}, required: true, class: "admin-form__input" %>
