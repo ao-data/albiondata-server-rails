@@ -13,6 +13,7 @@ require 'zlib'
 # Every call is safe to repeat: a finished archive is reused, and an interrupted delete picks up where it stopped.
 class MarketHistoryExportService
   class ExportError < StandardError; end
+  class AlreadyExistsError < ExportError; end
 
   SERVERS = %w[west east europe].freeze
   ID_BATCH_SIZE = 1000
@@ -21,11 +22,16 @@ class MarketHistoryExportService
   RECORD_PATTERN = /\AINSERT +(?:IGNORE +)?INTO `market_history` VALUES \((\d+),/n
 
   class << self
+    # Only the scheduled workers check this. Calling the methods below directly always works.
+    def scheduled_runs_enabled?
+      ENV['MONTHLY_EXPORTS_ENABLED'] == 'true'
+    end
+
     def export(server_id, year = nil, month = nil, delete_data = false)
       first_day = resolve_month(year, month)
       ensure_deletable!(first_day) if delete_data
       file = archive_path(server_id, first_day)
-      FileUtils.mkdir_p(File.dirname(file))
+      ensure_directory!(File.dirname(file))
 
       with_lock(file) do
         rows = write_archive(server_id, first_day, file)
@@ -56,7 +62,7 @@ class MarketHistoryExportService
       source = File.join(dir, daily)
       file = File.join(dir, "monthly_db_backup_#{first_day.strftime('%Y-%m')}.tgz")
       with_lock(file) do
-        raise ExportError, "#{file} already exists" if File.exist?(file)
+        raise AlreadyExistsError, "#{file} already exists" if File.exist?(file)
 
         partial = hidden_path(file, 'partial')
         begin
@@ -111,6 +117,15 @@ class MarketHistoryExportService
 
     def archive_path(server_id, first_day)
       File.join(setting(server_id, 'EXPORT_PATH'), "market_history_#{first_day.strftime('%Y_%m')}.sql.gz")
+    end
+
+    # In production a missing directory means the volume is not mounted, and files written there would be lost with the
+    # container.
+    def ensure_directory!(dir)
+      return if File.directory?(dir)
+      raise ExportError, "#{dir} does not exist. Is the export volume mounted in this container?" if Rails.env.production?
+
+      FileUtils.mkdir_p(dir)
     end
 
     def hidden_path(file, suffix)

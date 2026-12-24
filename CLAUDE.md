@@ -76,8 +76,11 @@ That service batches points and writes them to InfluxDB2, gated by `METRICS_ENAB
 ### Scheduled jobs
 
 `config/initializers/sidekiq.rb` registers `sidekiq-cron` jobs directly in Ruby (not the DB) for
-per-region `MarketOrderCleanupWorker`/`MarketHistoryCleanupWorker` and a periodic
-`AlbionOnlineUpdateCheckWorker`. Cron job list is skipped when `SECRET_KEY_BASE_DUMMY` is set
+per-region `MarketOrderCleanupWorker`/`MarketHistoryCleanupWorker`, a monthly
+`MarketHistoryMonthlyExporterWorker` (2nd, 00:00 UTC) and `MonthlyBackupCopyWorker` (3rd, 00:00 UTC), and a
+periodic `AlbionOnlineUpdateCheckWorker`. The two monthly
+jobs do nothing unless `MONTHLY_EXPORTS_ENABLED=true`, and the scheduled export never deletes rows.
+Cron job list is skipped when `SECRET_KEY_BASE_DUMMY` is set
 (used during asset precompilation in the Docker build).
 
 ### Single image, multiple run modes

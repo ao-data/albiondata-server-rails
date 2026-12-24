@@ -108,6 +108,13 @@ RSpec.describe MarketHistoryExportService, type: :service do
       expect(File).to exist(described_class.export('west', 2024, 1)[:file])
     end
 
+    it 'does not create a missing export directory in production' do
+      ENV['MYSQL_WEST_EXPORT_PATH'] = File.join(dir, 'new')
+      allow(Rails).to receive(:env).and_return(ActiveSupport::EnvironmentInquirer.new('production'))
+      expect { described_class.export('west', 2024, 1) }.to raise_error(described_class::ExportError, /mounted/)
+      expect(File).not_to exist(File.join(dir, 'new'))
+    end
+
     it 'rejects a year without a month and a month without a year' do
       expect { described_class.export('west', 2024, nil, true) }.to raise_error(ArgumentError, /both/)
       expect { described_class.export('west', nil, 1, true) }.to raise_error(ArgumentError, /both/)
@@ -303,7 +310,7 @@ RSpec.describe MarketHistoryExportService, type: :service do
 
     it 'never overwrites an existing monthly file' do
       write_gz(monthly, 'keep me')
-      expect { described_class.copy_daily_to_monthly('west') }.to raise_error(described_class::ExportError, /already exists/)
+      expect { described_class.copy_daily_to_monthly('west') }.to raise_error(described_class::AlreadyExistsError)
       expect(contents(monthly)).to eq('keep me')
     end
 
