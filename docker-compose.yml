@@ -17,6 +17,7 @@ services:
     restart: no
     volumes:
       - ./:/rails
+      - ./exports:/exports
     environment:
       RUN_MODE: ${RUN_MODE}
 
@@ -52,6 +53,7 @@ services:
       SIDEKIQ_WEB_USER: ${SIDEKIQ_WEB_USER}
       SIDEKIQ_WEB_PASS: ${SIDEKIQ_WEB_PASS}
       GAMEINFO_ENABLED: ${GAMEINFO_ENABLED}
+      MONTHLY_EXPORTS_ENABLED: ${MONTHLY_EXPORTS_ENABLED}
       SECRET_KEY_BASE: ${SECRET_KEY_BASE}
       REDIS_WEST_URL: ${REDIS_WEST_URL}
       REDIS_EAST_URL: ${REDIS_EAST_URL}

@@ -68,6 +68,29 @@ cron_jobs = [
   },
 ]
 
+# The export covers the month 6 months ago and does not delete anything from the database. The copy runs a day later,
+# so it picks up a daily backup taken after the export. Both do nothing unless MONTHLY_EXPORTS_ENABLED=true.
+cron_jobs += %w[west east europe].flat_map do |server_id|
+  [
+    {
+      'name'  => "market-history-export-#{server_id}",
+      'class' => 'MarketHistoryMonthlyExporterWorker',
+      'cron'  => '0 0 2 * * UTC',
+      'args'  => server_id,
+      'queue' => 'low'
+    },
+    {
+      'name'  => "monthly-backup-copy-#{server_id}",
+      'class' => 'MonthlyBackupCopyWorker',
+      'cron'  => '0 0 3 * * UTC',
+      'args'  => server_id,
+      'queue' => 'low'
+    },
+  ]
+end
+
+Rails.application.config.x.cron_jobs = cron_jobs
+
 # Gameinfo polling is opt-in, since its jobs need a RUN_MODE=sidekiq_gameinfo process to work the gameinfo
 # queue. GAMEINFO_ENABLED=true adds the jobs and GAMEINFO_ENABLED=false removes them (load_from_array keeps
 # jobs that are no longer listed). Left unset, a container does not remove the jobs another container added.
