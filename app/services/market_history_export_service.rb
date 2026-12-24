@@ -2,7 +2,7 @@ require 'open3'
 require 'zlib'
 
 # Exports one month of market_history to <export path>/market_history_YYYY_MM.sql.gz, and optionally deletes the
-# exported rows afterwards.
+# exported rows afterwards. Rows are only deleted after every value in the archive has been compared with the database.
 #
 #   MarketHistoryExportService.export('west')                      # the default month, 6 months ago
 #   MarketHistoryExportService.export('west', 2026, 6)
@@ -18,8 +18,12 @@ class MarketHistoryExportService
   SERVERS = %w[west east europe].freeze
   ID_BATCH_SIZE = 1000
   DELETE_PAUSE_SECONDS = 0.05
-  # Archives made before --insert-ignore was added have plain INSERT INTO lines.
-  RECORD_PATTERN = /\AINSERT +(?:IGNORE +)?INTO `market_history` VALUES \((\d+),/n
+
+  # Archives on disk come in several layouts: one row per INSERT, or many rows per INSERT on one line or on a line each.
+  INSERT_PATTERN = /\AINSERT +(?:IGNORE +)?INTO `(\w+)` VALUES/n
+  ROW_PATTERN = /\(((?:'(?:[^'\\]|\\.)*'|[^()'])*)\)/n
+  VALUE_PATTERN = /'((?:[^'\\]|\\.)*)'|([^,']+)/n
+  ESCAPES = { '0' => "\0", 'n' => "\n", 'r' => "\r", 'Z' => "\x1A" }.freeze
 
   class << self
     # Only the scheduled workers check this. Calling the methods below directly always works.
@@ -89,7 +93,7 @@ class MarketHistoryExportService
     # Reads the whole file, which also verifies the gzip checksum. Raises Zlib::Error if the file is damaged.
     def count_records(gz_file)
       count = 0
-      each_line(gz_file) { |line| count += 1 if line.match?(RECORD_PATTERN) }
+      each_row(gz_file) { count += 1 }
       count
     end
 
@@ -145,7 +149,8 @@ class MarketHistoryExportService
     def write_archive(server_id, first_day, file)
       expected = count_rows(server_id, first_day)
       archived = existing_records(file)
-      return archived if archived.positive? && archived >= expected && archive_covers?(server_id, first_day, file, expected)
+      return archived if archived.positive? && expected.zero?
+      return archived if archived.positive? && archived >= expected && compare(server_id, first_day, file)[:same] == expected
 
       if archived > expected
         raise ExportError, "#{file} has #{archived} records but the database only has #{expected}. " \
@@ -158,8 +163,10 @@ class MarketHistoryExportService
         dump(server_id, first_day, partial)
         written = count_records(partial)
         expected = count_rows(server_id, first_day)
-        unless written == expected
-          raise ExportError, "Export validation failed: the dump has #{written} records but the database has #{expected} (#{file})"
+        same = compare(server_id, first_day, partial)[:same]
+        unless written == expected && same == expected
+          raise ExportError, "Export validation failed: the dump has #{written} records and the database has #{expected}, " \
+                             "of which #{same} are the same (#{file})"
         end
 
         File.open(partial, &:fsync)
@@ -191,7 +198,6 @@ class MarketHistoryExportService
       where = "`aggregation` in (#{aggregations(server_id).join(',')}) " \
               "and `timestamp` >= '#{first_day} 00:00:00' and `timestamp` < '#{first_day.next_month} 00:00:00'"
       # --single-transaction reads a consistent snapshot without locking out ingestion.
-      # --skip-extended-insert writes one INSERT per row, which count_records and each_archived_ids rely on.
       # --insert-ignore lets an archive be imported over a full dump that already has some of the same rows.
       mysqldump = [
         { 'MYSQL_PWD' => ENV["MYSQL_#{server_id.upcase}_PASS"].to_s },
@@ -201,32 +207,39 @@ class MarketHistoryExportService
         '--single-transaction',
         '--compact',
         '--no-create-info',
-        '--skip-extended-insert',
         '--insert-ignore',
         "--where=#{where}",
         setting(server_id, 'DB'),
         'market_history'
       ]
 
+      # Newer versions of mysqldump start with a sandbox comment that some older clients cannot import.
+      strip_comment = ['sed', '-e', '1{/^\/\*M!999999/d;}']
+
       Tempfile.create('market_history_export') do |errors|
-        statuses = Open3.pipeline(mysqldump, ['gzip', '-c'], out: target, err: errors.path)
+        statuses = Open3.pipeline(mysqldump, strip_comment, ['gzip', '-c'], out: target, err: [errors.path, 'a'])
         next if statuses.all?(&:success?)
 
-        raise ExportError, "Export failed (mysqldump: #{statuses[0]}, gzip: #{statuses[1]}): #{File.read(errors.path).strip}"
+        raise ExportError, "Export failed (#{statuses.join(', ')}): #{File.read(errors.path).strip}"
       end
     end
 
-    # Rows are replaced under a new id rather than updated, so a matching id means the archive has that exact row, and
-    # a row written after the export is never deleted.
+    # Rows are replaced under a new id rather than updated, so a row written after the export is never deleted.
     def delete_archived_rows(server_id, first_day, file)
-      raise ExportError, 'Nothing deleted: id is not the first column of market_history' unless id_first?(server_id)
+      raise ExportError, "Nothing deleted: no market_history rows found in #{file}" if count_records(file).zero?
 
-      count_records(file) # raises on a damaged file before anything is deleted
+      different = compare(server_id, first_day, file)[:different]
+      if different.positive?
+        raise ExportError, "Nothing deleted: #{different} rows in #{file} have different values in the database"
+      end
+
       deleted = 0
-      each_archived_ids(file) do |ids|
-        batch = with_database(server_id) { month_rows(first_day).where(id: ids).delete_all }
-        deleted += batch
-        sleep DELETE_PAUSE_SECONDS if batch.positive?
+      each_batch(server_id, file) do |archived|
+        ids = same_ids(archived, database_rows(server_id, first_day, archived.keys))
+        next if ids.empty?
+
+        deleted += with_database(server_id) { month_rows(first_day).where(id: ids).delete_all }
+        sleep DELETE_PAUSE_SECONDS
       end
 
       remaining = count_rows(server_id, first_day)
@@ -236,29 +249,72 @@ class MarketHistoryExportService
       deleted
     end
 
-    def archive_covers?(server_id, first_day, file, expected)
-      return false unless id_first?(server_id)
-
-      found = 0
-      each_archived_ids(file) do |ids|
-        found += with_database(server_id) { month_rows(first_day).where(id: ids).count }
+    # Compares every value of the archived rows that are still in the database.
+    def compare(server_id, first_day, file)
+      result = { same: 0, different: 0 }
+      each_batch(server_id, file) do |archived|
+        current = database_rows(server_id, first_day, archived.keys)
+        same = same_ids(archived, current).size
+        result[:same] += same
+        result[:different] += current.size - same
       end
-      found == expected
+      result
     end
 
-    def each_archived_ids(file)
-      ids = []
-      each_line(file) do |line|
-        id = line[RECORD_PATTERN, 1]
-        next unless id
+    def same_ids(archived, current)
+      current.filter_map { |id, values| id if archived[id] == values }
+    end
 
-        ids << id.to_i
-        next if ids.size < ID_BATCH_SIZE
+    # Both sides are { id => all column values as strings }, in the column order of the table, which mysqldump also uses.
+    def each_batch(server_id, file)
+      id_index = column_names(server_id).index('id')
+      batch = {}
+      each_row(file) do |row|
+        values = parse_values(row)
+        batch[values[id_index].to_i] = values
+        next if batch.size < ID_BATCH_SIZE
 
-        yield ids
-        ids = []
+        yield batch
+        batch = {}
       end
-      yield ids if ids.any?
+      yield batch if batch.any?
+    end
+
+    def database_rows(server_id, first_day, ids)
+      columns = column_names(server_id)
+      id_index = columns.index('id')
+      with_database(server_id) do
+        connection = MarketHistory.connection
+        select = columns.map { |name| "CAST(#{connection.quote_column_name(name)} AS CHAR)" }.join(', ')
+        rows = connection.select_rows(month_rows(first_day).where(id: ids).select(Arel.sql(select)).to_sql)
+        rows.to_h { |values| [values[id_index].to_i, values.map { |value| normalize(value.b) }] }
+      end
+    end
+
+    def parse_values(row)
+      row.scan(VALUE_PATTERN).map do |quoted, plain|
+        next plain unless quoted
+
+        quoted = quoted.gsub(/\\(.)/mn) { ESCAPES.fetch(Regexp.last_match(1), Regexp.last_match(1)) } if quoted.include?('\\')
+        normalize(quoted)
+      end
+    end
+
+    # The timestamp column had no fraction in some versions of the table.
+    def normalize(value)
+      value.end_with?('.000000') ? value.delete_suffix('.000000') : value
+    end
+
+    # Yields the text between the parentheses of each market_history row.
+    def each_row(gz_file)
+      table = nil
+      each_line(gz_file) do |line|
+        insert = INSERT_PATTERN.match(line)
+        table = insert[1] if insert
+        next unless table == 'market_history'
+
+        line.scan(ROW_PATTERN) { |(row)| yield row }
+      end
     end
 
     def each_line(gz_file, &block)
@@ -272,8 +328,8 @@ class MarketHistoryExportService
       raise ExportError, "#{source} is damaged or still being written (#{e.message})"
     end
 
-    def id_first?(server_id)
-      with_database(server_id) { MarketHistory.connection.columns(MarketHistory.table_name).first.name == 'id' }
+    def column_names(server_id)
+      with_database(server_id) { MarketHistory.connection.schema_cache.columns(MarketHistory.table_name).map(&:name) }
     end
 
     def count_rows(server_id, first_day)

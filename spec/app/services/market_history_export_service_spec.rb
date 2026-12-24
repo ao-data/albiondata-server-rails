@@ -57,6 +57,13 @@ RSpec.describe MarketHistoryExportService, type: :service do
       expect(leftovers).to eq([archive])
     end
 
+    it 'writes multi-row inserts and no sandbox comment, so imports are fast and work with older clients' do
+      3.times { |i| add_row(Time.utc(2024, 1, i + 1)) }
+      described_class.export('west', 2024, 1)
+      expect(contents).to start_with('INSERT')
+      expect(contents.scan('INSERT').size).to eq(1)
+    end
+
     it 'defaults to the month 6 months ago' do
       add_row(Time.utc(2024, 1, 15))
       expect(described_class.export('west')).to include(file: archive, rows: 1)
@@ -68,7 +75,7 @@ RSpec.describe MarketHistoryExportService, type: :service do
       described_class.export('west', 2024, 1, true)
       expect(rows).to be_empty
 
-      Multidb.use(:west) { contents.each_line { |sql| MarketHistory.connection.execute(sql) } }
+      Multidb.use(:west) { MarketHistory.connection.execute(contents) }
       expect(Multidb.use(:west) { MarketHistory.all.map(&:attributes) }).to eq(before)
     end
 
@@ -79,7 +86,7 @@ RSpec.describe MarketHistoryExportService, type: :service do
       described_class.export('west', 2024, 1)
       Multidb.use(:west) do
         MarketHistory.first.destroy
-        contents.each_line { |sql| MarketHistory.connection.execute(sql) }
+        MarketHistory.connection.execute(contents)
         expect(MarketHistory.order(:id).map(&:attributes)).to eq(before)
       end
     end
@@ -175,13 +182,24 @@ RSpec.describe MarketHistoryExportService, type: :service do
         expect(File.binread(archive)).to eq(before)
       end
 
-      it 'reuses and deletes from an archive in the older INSERT INTO format' do
-        described_class.export('west', 2024, 1)
-        write_gz(archive, contents.gsub(/^INSERT +IGNORE +INTO/, 'INSERT INTO'))
-        before = File.binread(archive)
-        expect(contents.scan(/^INSERT INTO/).size).to eq(2)
-        expect(described_class.export('west', 2024, 1, true)).to eq(file: archive, rows: 2, deleted: 2)
-        expect(File.binread(archive)).to eq(before)
+      {
+        'one INSERT per row' => ->(rows) { "/*M!999999\\- enable the sandbox mode */ \n" + rows.map { |r| "INSERT INTO `market_history` VALUES #{r};\n" }.join },
+        'a line per row' => ->(rows) { "INSERT INTO `market_history` VALUES\n#{rows.join(",\n")};\n" },
+        'all rows on one line' => ->(rows) { "INSERT INTO `market_history` VALUES #{rows.join(',')};\n" }
+      }.each do |layout, build|
+        it "reuses and deletes from an older archive with #{layout}" do
+          add_row(Time.utc(2024, 1, 12), item_id: "T4_(O'BAG),\\;")
+          described_class.export('west', 2024, 1)
+          rows_sql = contents.lines.grep(/^\(/).map { |line| line.strip.chop }
+          expect(rows_sql.size).to eq(3)
+          write_gz(archive, build.call(rows_sql))
+          before = File.binread(archive)
+
+          expect(described_class.count_records(archive)).to eq(3)
+          expect(described_class.export('west', 2024, 1, true)).to eq(file: archive, rows: 3, deleted: 3)
+          expect(File.binread(archive)).to eq(before)
+          expect(rows).to be_empty
+        end
       end
 
       it 'finishes an interrupted delete without replacing the archive' do
@@ -267,6 +285,20 @@ RSpec.describe MarketHistoryExportService, type: :service do
     it 'deletes nothing without an archive' do
       expect { described_class.delete_month('west', 2024, 1) }.to raise_error(described_class::ExportError, /does not exist/)
       expect(rows.size).to eq(1)
+    end
+
+    it 'deletes nothing when any archived value differs from the database' do
+      add_row(Time.utc(2024, 1, 11), silver_amount: 777)
+      described_class.export('west', 2024, 1)
+      write_gz(archive, contents.sub(',777,', ',778,'))
+      stub_const("#{described_class}::ID_BATCH_SIZE", 1)
+      expect { described_class.delete_month('west', 2024, 1) }.to raise_error(described_class::ExportError, /Nothing deleted: 1 rows/)
+      expect(rows.size).to eq(2)
+    end
+
+    it 'deletes nothing when the file has no market_history rows' do
+      write_gz(archive, "INSERT INTO `gold_prices` VALUES\n(1,2);\n")
+      expect { described_class.delete_month('west', 2024, 1) }.to raise_error(described_class::ExportError, /no market_history rows/)
     end
 
     it 'deletes nothing when the archive is damaged' do
