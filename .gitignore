@@ -35,6 +35,7 @@
 /config/master.key
 
 /mysqlbackup
+/exports
 /mysqldata
 /redisdata
 /influxdbdata

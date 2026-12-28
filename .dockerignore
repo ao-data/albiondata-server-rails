@@ -37,6 +37,7 @@
 /public/assets
 
 /mysqlbackup
+/exports
 /mysqldata
 /redisdata
 
